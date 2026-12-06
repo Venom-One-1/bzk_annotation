@@ -1,0 +1,6075 @@
+{
+  "schema_version": 1,
+  "batch": "BZK260824",
+  "qijie_workbook": "docs/BZK260824_qijie逐眼标注.xlsx",
+  "merged_workbook": "docs/北自科数据集MetaData.xlsx",
+  "mapping_workbook": "/data4/lhy/dataset/BeiZiKeData/BZK260824/4_ManualLabel/exports/BZK260824_qijie编号与CleanedData对应.xlsx",
+  "image_manifest": "eye_images.json",
+  "tasks": [
+    {
+      "task_id": "BZK260824:patient_175:DR",
+      "patient_id": "patient_175",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 3,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_121",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 2,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": [
+            "slo_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 2,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_121",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 4,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": [
+            "slo_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_176:BRVO",
+      "patient_id": "patient_176",
+      "target_disease": "BRVO",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 5,
+          "qijie_label": "BRVO：不确定",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_100",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 2,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": [
+            "slo_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 4,
+          "qijie_label": "无BRVO",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_100",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 2,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": [
+            "slo_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_177:DR",
+      "patient_id": "patient_177",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 7,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_177",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 6,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_177",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_178:AMD",
+      "patient_id": "patient_178",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 9,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_178",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 8,
+          "qijie_label": "无AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_178",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_179:DR",
+      "patient_id": "patient_179",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 11,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_179",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 10,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_179",
+            "eye": "OS",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_180:DR",
+      "patient_id": "patient_180",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 13,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_137",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 4,
+            "oct_group_count": 3,
+            "oct_bscan_count": 30,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": [
+            "slo_count",
+            "oct_group_count",
+            "octa_group_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 12,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_137",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 2,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": [
+            "slo_count",
+            "oct_group_count",
+            "oct_bscan_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_181:AMD",
+      "patient_id": "patient_181",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 15,
+          "qijie_label": "无AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_047",
+            "eye": "OD",
+            "cfp_count": 3,
+            "slo_count": 0,
+            "oct_group_count": 3,
+            "oct_bscan_count": 30,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_group_count",
+            "octa_group_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 14,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_047",
+            "eye": "OS",
+            "cfp_count": 3,
+            "slo_count": 0,
+            "oct_group_count": 3,
+            "oct_bscan_count": 30,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_group_count",
+            "octa_group_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_182:PM-CNV",
+      "patient_id": "patient_182",
+      "target_disease": "PM-CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 17,
+          "qijie_label": "PM-CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_182",
+            "eye": "OD",
+            "cfp_count": 3,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": [
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 16,
+          "qijie_label": "PM-CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_182",
+            "eye": "OS",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": [
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_183:AMD",
+      "patient_id": "patient_183",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 19,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_183",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 18,
+          "qijie_label": "无AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_183",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_184:DR",
+      "patient_id": "patient_184",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 21,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_184",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 20,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_184",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_185:DR",
+      "patient_id": "patient_185",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 23,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_185",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 22,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_185",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_186:DR",
+      "patient_id": "patient_186",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 25,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_186",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 24,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_186",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_187:DR",
+      "patient_id": "patient_187",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 27,
+          "qijie_label": "无DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_187",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 26,
+          "qijie_label": "无DR",
+          "qijie_note": "激光术后，前膜",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_187",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_188:DR",
+      "patient_id": "patient_188",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 29,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_188",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 28,
+          "qijie_label": "无DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_188",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 2,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_189:AMD",
+      "patient_id": "patient_189",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 31,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_189",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 30,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_189",
+            "eye": "OS",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_190:DR",
+      "patient_id": "patient_190",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 33,
+          "qijie_label": "无DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_190",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 32,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_190",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_191:DR",
+      "patient_id": "patient_191",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 35,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_191",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 34,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_191",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_192:DR",
+      "patient_id": "patient_192",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 37,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_192",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 36,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_192",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_193:DR",
+      "patient_id": "patient_193",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 39,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_193",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 38,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_193",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 2,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_194:ERM",
+      "patient_id": "patient_194",
+      "target_disease": "ERM",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 41,
+          "qijie_label": "ERM：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_194",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 40,
+          "qijie_label": "ERM",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_194",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_195:ERM",
+      "patient_id": "patient_195",
+      "target_disease": "ERM",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 43,
+          "qijie_label": "无ERM",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_195",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 42,
+          "qijie_label": "ERM",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_195",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_196:ERM",
+      "patient_id": "patient_196",
+      "target_disease": "ERM",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 45,
+          "qijie_label": "无ERM",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_196",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 44,
+          "qijie_label": "ERM",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_196",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_197:AMD",
+      "patient_id": "patient_197",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 47,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_197",
+            "eye": "OD",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 46,
+          "qijie_label": "无AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_197",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_198:DR",
+      "patient_id": "patient_198",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 49,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_198",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 48,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_198",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_199:DR",
+      "patient_id": "patient_199",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 51,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_199",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 50,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_199",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_200:DR",
+      "patient_id": "patient_200",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 53,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_200",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 52,
+          "qijie_label": "无DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_200",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_201:AMD",
+      "patient_id": "patient_201",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 55,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_094",
+            "eye": "OD",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_group_count",
+            "octa_group_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 54,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_094",
+            "eye": "OS",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_group_count",
+            "octa_group_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_202:DR",
+      "patient_id": "patient_202",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 57,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_202",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 56,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_202",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_203:DR",
+      "patient_id": "patient_203",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 59,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_203",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 58,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_203",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_204:BRVO",
+      "patient_id": "patient_204",
+      "target_disease": "BRVO",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 61,
+          "qijie_label": "无BRVO",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_204",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 60,
+          "qijie_label": "BRVO",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_204",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_205:DR",
+      "patient_id": "patient_205",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 63,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_205",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 62,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_205",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_206:DR",
+      "patient_id": "patient_206",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 65,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "PM",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_206",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 64,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "PM?",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_206",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_207:DR",
+      "patient_id": "patient_207",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 67,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_207",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 66,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_207",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_208:DR",
+      "patient_id": "patient_208",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 69,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_208",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 68,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_208",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_209:AMD",
+      "patient_id": "patient_209",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 71,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_209",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 70,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_209",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_210:DR",
+      "patient_id": "patient_210",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 73,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_210",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 72,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_210",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_211:DR",
+      "patient_id": "patient_211",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 75,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_211",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 74,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_211",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_212:DR",
+      "patient_id": "patient_212",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 77,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_212",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 76,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_212",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_213:DR",
+      "patient_id": "patient_213",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 79,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_213",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 4,
+            "oct_bscan_count": 40,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 78,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_213",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 3,
+            "oct_bscan_count": 30,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_214:DR",
+      "patient_id": "patient_214",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 81,
+          "qijie_label": "无DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_214",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 80,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_214",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_215:DR",
+      "patient_id": "patient_215",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 83,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_215",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 82,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_215",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_216:AMD",
+      "patient_id": "patient_216",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 85,
+          "qijie_label": "AMD：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_216",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 84,
+          "qijie_label": "无AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_216",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_217:DR",
+      "patient_id": "patient_217",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 87,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_217",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 86,
+          "qijie_label": "无DR",
+          "qijie_note": "PM",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_217",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_218:CRVO",
+      "patient_id": "patient_218",
+      "target_disease": "CRVO",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 89,
+          "qijie_label": "无CRVO",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_218",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 88,
+          "qijie_label": "CRVO",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_218",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_219:DR",
+      "patient_id": "patient_219",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 91,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_219",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 90,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_219",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_220:DR",
+      "patient_id": "patient_220",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 93,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_220",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 92,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_220",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_221:AMD",
+      "patient_id": "patient_221",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 95,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_221",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 94,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_221",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_222:BRVO",
+      "patient_id": "patient_222",
+      "target_disease": "BRVO",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 97,
+          "qijie_label": "无BRVO",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_222",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 96,
+          "qijie_label": "BRVO",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_222",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_223:DR",
+      "patient_id": "patient_223",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 99,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_223",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 4,
+            "oct_bscan_count": 40,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 98,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_223",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 4,
+            "oct_bscan_count": 40,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_224:ERM",
+      "patient_id": "patient_224",
+      "target_disease": "ERM",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 101,
+          "qijie_label": "无ERM",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_224",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 6,
+            "oct_bscan_count": 60,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 100,
+          "qijie_label": "ERM",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_224",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 7,
+            "oct_bscan_count": 70,
+            "octa_group_count": 5,
+            "octa_bscan_count": 50
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_225:AMD",
+      "patient_id": "patient_225",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 103,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_225",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 102,
+          "qijie_label": "无AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_225",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_226:ERM",
+      "patient_id": "patient_226",
+      "target_disease": "ERM",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 105,
+          "qijie_label": "无ERM",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_226",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 104,
+          "qijie_label": "ERM",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_226",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_227:ERM",
+      "patient_id": "patient_227",
+      "target_disease": "ERM",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 107,
+          "qijie_label": "ERM",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_227",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 106,
+          "qijie_label": "无ERM",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_227",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_228:DR",
+      "patient_id": "patient_228",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 109,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_228",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 108,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_228",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_229:DR",
+      "patient_id": "patient_229",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 111,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_229",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 110,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_229",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_230:DR",
+      "patient_id": "patient_230",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 113,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_230",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 112,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_230",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_231:DR",
+      "patient_id": "patient_231",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 115,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_231",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 114,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_231",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_232:DR",
+      "patient_id": "patient_232",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 117,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_232",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 116,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_232",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_233:PM-CNV",
+      "patient_id": "patient_233",
+      "target_disease": "PM-CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 119,
+          "qijie_label": "无PM-CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_028",
+            "eye": "OD",
+            "cfp_count": 3,
+            "slo_count": 0,
+            "oct_group_count": 3,
+            "oct_bscan_count": 30,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_group_count",
+            "octa_group_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 118,
+          "qijie_label": "PM-CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_028",
+            "eye": "OS",
+            "cfp_count": 3,
+            "slo_count": 0,
+            "oct_group_count": 3,
+            "oct_bscan_count": 30,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_group_count",
+            "octa_group_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_234:AMD",
+      "patient_id": "patient_234",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 121,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_234",
+            "eye": "OD",
+            "cfp_count": 3,
+            "slo_count": 0,
+            "oct_group_count": 3,
+            "oct_bscan_count": 30,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 120,
+          "qijie_label": "无AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_234",
+            "eye": "OS",
+            "cfp_count": 3,
+            "slo_count": 0,
+            "oct_group_count": 3,
+            "oct_bscan_count": 30,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_235:DR",
+      "patient_id": "patient_235",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 123,
+          "qijie_label": "无DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_235",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 122,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_235",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_236:DR",
+      "patient_id": "patient_236",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 125,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_236",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 124,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_236",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_237:CRVO",
+      "patient_id": "patient_237",
+      "target_disease": "CRVO",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 127,
+          "qijie_label": "CRVO",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_237",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 126,
+          "qijie_label": "无CRVO",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_237",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_238:DR",
+      "patient_id": "patient_238",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 129,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_238",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 2,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 128,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_238",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 2,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_239:DR",
+      "patient_id": "patient_239",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 131,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "青光眼组",
+            "patient_id": "patient_154",
+            "eye": "OD",
+            "cfp_count": 5,
+            "slo_count": 2,
+            "oct_group_count": 5,
+            "oct_bscan_count": 70,
+            "octa_group_count": 6,
+            "octa_bscan_count": 80
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_group_count",
+            "octa_group_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 130,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "青光眼组",
+            "patient_id": "patient_154",
+            "eye": "OS",
+            "cfp_count": 2,
+            "slo_count": 2,
+            "oct_group_count": 5,
+            "oct_bscan_count": 70,
+            "octa_group_count": 5,
+            "octa_bscan_count": 70
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_group_count",
+            "octa_group_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_240:AMD",
+      "patient_id": "patient_240",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 133,
+          "qijie_label": "无AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_136",
+            "eye": "OD",
+            "cfp_count": 3,
+            "slo_count": 0,
+            "oct_group_count": 5,
+            "oct_bscan_count": 50,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_group_count",
+            "octa_group_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 132,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_136",
+            "eye": "OS",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 5,
+            "oct_bscan_count": 50,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_group_count",
+            "octa_group_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_241:BRVO",
+      "patient_id": "patient_241",
+      "target_disease": "BRVO",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 135,
+          "qijie_label": "BRVO",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_241",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 134,
+          "qijie_label": "无BRVO",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_241",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_242:AMD",
+      "patient_id": "patient_242",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 137,
+          "qijie_label": "无AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_242",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 136,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_242",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_243:DR",
+      "patient_id": "patient_243",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 139,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_243",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 138,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_243",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_244:AMD",
+      "patient_id": "patient_244",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 141,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_244",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 140,
+          "qijie_label": "无AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_244",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_245:DR",
+      "patient_id": "patient_245",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 143,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_245",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": [
+            "octa_group_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 142,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_245",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": [
+            "octa_group_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_246:DR",
+      "patient_id": "patient_246",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 145,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_246",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 144,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_246",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 2,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_247:DR",
+      "patient_id": "patient_247",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 147,
+          "qijie_label": "无DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_247",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 146,
+          "qijie_label": "无DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_247",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_248:DR",
+      "patient_id": "patient_248",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 149,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_248",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 148,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_248",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_249:DR",
+      "patient_id": "patient_249",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 151,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_249",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 150,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_249",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_250:AMD",
+      "patient_id": "patient_250",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 153,
+          "qijie_label": "无AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_250",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 152,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_250",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_251:AMD",
+      "patient_id": "patient_251",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 155,
+          "qijie_label": "无AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_251",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 154,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_251",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_252:DR",
+      "patient_id": "patient_252",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 157,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_252",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 156,
+          "qijie_label": "无DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_252",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_253:DR",
+      "patient_id": "patient_253",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 159,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "动脉有异常",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_253",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 158,
+          "qijie_label": "无DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_253",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_254:DR",
+      "patient_id": "patient_254",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 161,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_254",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 160,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_254",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_255:DR",
+      "patient_id": "patient_255",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 163,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_255",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 162,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_255",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_256:RVO",
+      "patient_id": "patient_256",
+      "target_disease": "RVO",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 165,
+          "qijie_label": "CRVO",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_256",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 164,
+          "qijie_label": "RVO：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_256",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_257:DR",
+      "patient_id": "patient_257",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 167,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_257",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 166,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_257",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_258:BRVO",
+      "patient_id": "patient_258",
+      "target_disease": "BRVO",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 169,
+          "qijie_label": "BRVO：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_258",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 168,
+          "qijie_label": "无BRVO",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_258",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_259:DR",
+      "patient_id": "patient_259",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 171,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_259",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 170,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_259",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_260:DR",
+      "patient_id": "patient_260",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 173,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_260",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": false,
+          "source_row": 172,
+          "qijie_label": "未审核",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_260",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_261:DR",
+      "patient_id": "patient_261",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 175,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_261",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 174,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_261",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_262:DR",
+      "patient_id": "patient_262",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 177,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_262",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 176,
+          "qijie_label": "DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_262",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_263:DR",
+      "patient_id": "patient_263",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 179,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_263",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 178,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_263",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_264:DR",
+      "patient_id": "patient_264",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 181,
+          "qijie_label": "无DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_264",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 180,
+          "qijie_label": "无DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_264",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_265:DR",
+      "patient_id": "patient_265",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 183,
+          "qijie_label": "无DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_265",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 182,
+          "qijie_label": "无DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_265",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_266:BRVO",
+      "patient_id": "patient_266",
+      "target_disease": "BRVO",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 185,
+          "qijie_label": "无BRVO",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_266",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 184,
+          "qijie_label": "BRVO：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_266",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_267:DR",
+      "patient_id": "patient_267",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 187,
+          "qijie_label": "无DR",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_267",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 186,
+          "qijie_label": "DR：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_267",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_268:DR",
+      "patient_id": "patient_268",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 189,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_268",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 188,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_268",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_269:DR",
+      "patient_id": "patient_269",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 191,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_269",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 190,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_269",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_270:DR",
+      "patient_id": "patient_270",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 193,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_270",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 192,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_270",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_271:ERM",
+      "patient_id": "patient_271",
+      "target_disease": "ERM",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 195,
+          "qijie_label": "ERM",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_271",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 194,
+          "qijie_label": "无ERM",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_271",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_272:DR",
+      "patient_id": "patient_272",
+      "target_disease": "DR",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 197,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_272",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 196,
+          "qijie_label": "DR",
+          "qijie_note": "激光术后",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_272",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 1,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_273:AMD",
+      "patient_id": "patient_273",
+      "target_disease": "AMD",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 199,
+          "qijie_label": "AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_273",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 198,
+          "qijie_label": "无AMD",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_273",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_274:CNV",
+      "patient_id": "patient_274",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 201,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_274",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 200,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_274",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_275:CNV",
+      "patient_id": "patient_275",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 203,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_275",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 202,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_275",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_276:CNV",
+      "patient_id": "patient_276",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 205,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_276",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 204,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_276",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_277:CNV",
+      "patient_id": "patient_277",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 207,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_277",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 206,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_277",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_278:CNV",
+      "patient_id": "patient_278",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 209,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_278",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 208,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_278",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_279:CNV",
+      "patient_id": "patient_279",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 211,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_279",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 210,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_279",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_280:CNV",
+      "patient_id": "patient_280",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 213,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_280",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 212,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_280",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_281:CNV",
+      "patient_id": "patient_281",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 215,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_281",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 214,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_281",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_282:CNV",
+      "patient_id": "patient_282",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 217,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_282",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 216,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_282",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_283:CNV",
+      "patient_id": "patient_283",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 219,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_283",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 218,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_283",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_284:CNV",
+      "patient_id": "patient_284",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 221,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_284",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 220,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_284",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_285:CNV",
+      "patient_id": "patient_285",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 223,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_285",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 222,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_285",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_286:CNV",
+      "patient_id": "patient_286",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 225,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_286",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 224,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_286",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_287:CNV",
+      "patient_id": "patient_287",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 227,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_287",
+            "eye": "OD",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 226,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_287",
+            "eye": "OS",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_288:CNV",
+      "patient_id": "patient_288",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 229,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_288",
+            "eye": "OD",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 228,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_288",
+            "eye": "OS",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_289:CNV",
+      "patient_id": "patient_289",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 231,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_289",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 230,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_289",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_290:CNV",
+      "patient_id": "patient_290",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 233,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_027",
+            "eye": "OD",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": [
+            "cfp_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 232,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_027",
+            "eye": "OS",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": [
+            "cfp_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_291:CNV",
+      "patient_id": "patient_291",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 235,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_291",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 234,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_291",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_292:CNV",
+      "patient_id": "patient_292",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 237,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_292",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 236,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_292",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_293:CNV",
+      "patient_id": "patient_293",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 239,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_293",
+            "eye": "OD",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 238,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_293",
+            "eye": "OS",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_294:CNV",
+      "patient_id": "patient_294",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 241,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_294",
+            "eye": "OD",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": [
+            "cfp_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 240,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_294",
+            "eye": "OS",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": [
+            "cfp_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_295:CNV",
+      "patient_id": "patient_295",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 243,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_295",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": [
+            "cfp_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 242,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_295",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": [
+            "cfp_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_296:CNV",
+      "patient_id": "patient_296",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 245,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_146",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": [
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 244,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_146",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": [
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_297:CNV",
+      "patient_id": "patient_297",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 247,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_297",
+            "eye": "OD",
+            "cfp_count": 3,
+            "slo_count": 0,
+            "oct_group_count": 3,
+            "oct_bscan_count": 21,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 246,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_297",
+            "eye": "OS",
+            "cfp_count": 3,
+            "slo_count": 0,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_298:CNV",
+      "patient_id": "patient_298",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 249,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_298",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 248,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_298",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_299:CNV",
+      "patient_id": "patient_299",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 251,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_072",
+            "eye": "OD",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 20,
+            "octa_group_count": 3,
+            "octa_bscan_count": 40
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 250,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_072",
+            "eye": "OS",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 20,
+            "octa_group_count": 2,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_300:CNV",
+      "patient_id": "patient_300",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 253,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_182",
+            "eye": "OD",
+            "cfp_count": 3,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 252,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_182",
+            "eye": "OS",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_301:CNV",
+      "patient_id": "patient_301",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 255,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_301",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 254,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_301",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 2,
+            "oct_bscan_count": 20,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_302:CNV",
+      "patient_id": "patient_302",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 257,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_106",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 256,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_106",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 20,
+            "octa_group_count": 1,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": [
+            "cfp_count",
+            "oct_bscan_count",
+            "octa_bscan_count"
+          ]
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_303:CNV",
+      "patient_id": "patient_303",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 259,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_303",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 258,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_303",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_304:CNV",
+      "patient_id": "patient_304",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 261,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_304",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 260,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_304",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_305:CNV",
+      "patient_id": "patient_305",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 263,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_305",
+            "eye": "OD",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 262,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_305",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_306:CNV",
+      "patient_id": "patient_306",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 265,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_306",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 264,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_306",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_307:CNV",
+      "patient_id": "patient_307",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 267,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_307",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 266,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_307",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_308:CNV",
+      "patient_id": "patient_308",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 269,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_308",
+            "eye": "OD",
+            "cfp_count": 3,
+            "slo_count": 0,
+            "oct_group_count": 3,
+            "oct_bscan_count": 30,
+            "octa_group_count": 3,
+            "octa_bscan_count": 30
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 268,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_308",
+            "eye": "OS",
+            "cfp_count": 3,
+            "slo_count": 0,
+            "oct_group_count": 3,
+            "oct_bscan_count": 30,
+            "octa_group_count": 4,
+            "octa_bscan_count": 40
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_309:CNV",
+      "patient_id": "patient_309",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 271,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_309",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 270,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_309",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_310:CNV",
+      "patient_id": "patient_310",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 273,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_310",
+            "eye": "OD",
+            "cfp_count": 2,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": false,
+          "source_row": 272,
+          "qijie_label": "未审核",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_310",
+            "eye": "OS",
+            "cfp_count": 0,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 0,
+            "octa_bscan_count": 0
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_311:CNV",
+      "patient_id": "patient_311",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 275,
+          "qijie_label": "无CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_311",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 274,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_311",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 1,
+            "oct_bscan_count": 10,
+            "octa_group_count": 2,
+            "octa_bscan_count": 20
+          },
+          "differing_count_fields": []
+        }
+      }
+    },
+    {
+      "task_id": "BZK260824:patient_312:CNV",
+      "patient_id": "patient_312",
+      "target_disease": "CNV",
+      "eyes": {
+        "OD": {
+          "visible": true,
+          "source_row": 277,
+          "qijie_label": "CNV",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_312",
+            "eye": "OD",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        },
+        "OS": {
+          "visible": true,
+          "source_row": 276,
+          "qijie_label": "CNV：不确定",
+          "qijie_note": "",
+          "merged_metadata": {
+            "dataset": "眼底组",
+            "patient_id": "patient_312",
+            "eye": "OS",
+            "cfp_count": 1,
+            "slo_count": 0,
+            "oct_group_count": 0,
+            "oct_bscan_count": 0,
+            "octa_group_count": 1,
+            "octa_bscan_count": 10
+          },
+          "differing_count_fields": []
+        }
+      }
+    }
+  ],
+  "image_manifest_sha256": "7e51949a32c793a76da9b14ef423c436ce78a1371822b2ea938196a897abc470"
+}
