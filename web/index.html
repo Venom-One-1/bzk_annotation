@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123e40">
+  <title>逐眼阅片 · 北自科</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="app-bar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span>逐眼阅片</div>
+    <div class="dataset"><span>北自科数据集</span><strong>BZK260824</strong></div>
+  </header>
+
+  <div class="workbench">
+    <aside class="sidebar" aria-labelledby="queue-title">
+      <div class="queue-tools">
+        <h2 id="queue-title">任务列表</h2>
+        <label class="filter-label" for="status-filter">按标注状态筛选</label>
+        <select id="status-filter">
+          <option value="all">全部状态</option>
+          <option value="unannotated">未标注</option>
+          <option value="in_progress">标注中</option>
+          <option value="completed">已标注</option>
+        </select>
+        <dl class="queue-statistics">
+          <div data-state="unannotated"><dt>未标注</dt><dd id="count-unannotated">—</dd></div>
+          <div data-state="in_progress"><dt>标注中</dt><dd id="count-in-progress">—</dd></div>
+          <div data-state="completed"><dt>已标注</dt><dd id="count-completed">—</dd></div>
+        </dl>
+      </div>
+      <div class="queue-header" aria-hidden="true"><span>序号</span><span>患者编号</span><span>状态</span></div>
+      <nav id="task-list" class="task-list" aria-label="患者标注任务"></nav>
+      <p id="list-empty" class="list-empty" hidden>没有符合条件的任务</p>
+    </aside>
+
+    <main class="reading-room" aria-label="逐眼阅片工作区">
+      <p id="app-error" class="app-error" role="alert" hidden></p>
+      <div id="detail-empty" class="detail-empty" role="status">正在读取任务…</div>
+      <section id="task-detail" aria-labelledby="patient-id" hidden>
+        <div class="task-heading">
+          <div class="task-identity">
+            <div class="task-kicker"><span>任务 <b id="task-number"></b></span><span id="task-status" class="state-label"></span></div>
+            <div class="patient-line"><h1 id="patient-id"></h1><span class="disease-label">患者级标签 <strong id="target-disease"></strong></span></div>
+          </div>
+          <div class="task-actions">
+            <div class="task-buttons">
+              <button type="button" id="prev-task" class="toolbar-button" disabled><i class="chevron prev" aria-hidden="true"></i>上一任务</button>
+              <button type="button" id="next-task" class="toolbar-button" disabled>下一任务<i class="chevron" aria-hidden="true"></i></button>
+              <button type="button" id="complete-task" class="primary-button" disabled><i class="tick" aria-hidden="true"></i>审核完成</button>
+            </div>
+            <span id="save-state" class="save-state" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+        <div id="eyes" class="eye-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <template id="task-row-template">
+    <button type="button" class="task-row">
+      <span class="row-number"></span><span class="row-patient"></span><span class="row-status state-label"></span>
+    </button>
+  </template>
+
+  <template id="eye-template">
+    <article class="eye-card">
+      <header class="eye-heading">
+        <span class="eye-mark" aria-hidden="true"></span><h2 class="eye-title"></h2><span class="eye-code" hidden></span>
+      </header>
+      <section class="reference" aria-label="QiJie 只读参考">
+        <div class="reference-title"><strong>QiJie 参考</strong><span class="read-only">只读</span></div>
+        <p class="reference-hint">以下初标和备注由魏奇杰提供，并非金标准，仅供医生参考。</p>
+        <dl class="reference-fields">
+          <div><dt>初标</dt><dd class="reference-label"></dd></div>
+          <div class="reference-note-row"><dt>备注</dt><dd class="reference-note"></dd></div>
+        </dl>
+      </section>
+      <fieldset class="assessment">
+        <legend>医生标注</legend>
+        <div class="choices">
+          <label><input type="radio" value="positive"><span class="choice-label">阳性</span></label>
+          <label><input type="radio" value="negative"><span class="choice-label">阴性</span></label>
+          <label><input type="radio" value="other"><span class="choice-label">其他</span></label>
+        </div>
+        <label class="other-row" hidden><span>其他说明 <b>必填</b></span><textarea class="other-note" rows="2" placeholder="填写未见异常或具体病种"></textarea></label>
+      </fieldset>
+      <div class="image-slots"></div>
+    </article>
+  </template>
+
+  <template id="slot-template">
+    <section class="image-slot">
+      <header class="slot-heading">
+        <h3 class="slot-title"></h3><span class="source-name"></span>
+      </header>
+      <div class="image-stage">
+        <button type="button" class="image-button" aria-label="放大影像">
+          <img class="slot-image" alt="">
+          <span class="expand-indicator" aria-hidden="true"><i class="expand-symbol"></i></span>
+        </button>
+        <div class="slot-empty" hidden><span class="empty-image-icon" aria-hidden="true"></span><p class="slot-message"></p></div>
+      </div>
+      <div class="slot-metadata">
+        <div class="acquisition-info"><span class="capture-date"></span><span class="slot-frame"></span></div>
+        <select class="candidate-select" aria-label="切换同眼候选影像"></select>
+      </div>
+    </section>
+  </template>
+
+  <dialog id="viewer" aria-labelledby="viewer-title">
+    <div class="viewer-bar">
+      <h2 id="viewer-title">影像放大</h2>
+      <div class="viewer-controls">
+        <button type="button" id="zoom-out" aria-label="缩小" title="缩小">−</button>
+        <output id="zoom-level" aria-label="缩放比例">100%</output>
+        <button type="button" id="zoom-in" aria-label="放大" title="放大">+</button>
+        <button type="button" id="zoom-fit">适应窗口</button>
+        <button type="button" id="viewer-close" aria-label="关闭大图" title="关闭大图">关闭</button>
+      </div>
+    </div>
+    <div id="viewer-stage" class="viewer-stage"><img id="viewer-image" alt="放大影像"><p id="viewer-error" class="viewer-error" role="alert" hidden>影像加载失败</p></div>
+  </dialog>
+</body>
+</html>

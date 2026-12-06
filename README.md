@@ -29,7 +29,22 @@
 python scripts/build_manifest.py
 ```
 
-### 第二阶段　实现双眼阅片界面
+### 第二阶段　实现双眼阅片界面（已完成）
+
+#### 启动和查看
+
+在项目根目录运行 Uvicorn。同一台服务器上已经验证过的 Python 环境可直接启动服务。
+
+```bash
+cd /home/sqw/Projects/bzk_annotation
+/data4/lhy/dataset/BeiZiKeData/BZK260824/4_ManualLabel/FrameWorkCode/.venv/bin/python -m uvicorn review_app:app --host 127.0.0.1 --port 8765
+```
+
+浏览器打开[双眼阅片界面](http://127.0.0.1:8765/)。在个人电脑上访问远程服务器时，先用平时的 SSH 登录地址建立本地端口转发，例如 `ssh -N -L 8765:127.0.0.1:8765 sqw@服务器地址`，然后在电脑浏览器打开同一网址。通过 `?patient=patient_305` 等查询参数可直接定位病例。前台运行的服务用 Ctrl+C 停止。
+
+在新的 Python 3.10+ 虚拟环境中，先运行 `python -m pip install -r requirements-reader.txt`，随后使用该环境的 `python -m uvicorn review_app:app --host 127.0.0.1 --port 8765`。服务需能读取清单和其中 `image_root` 所指的影像目录。默认清单目录是 `data/BZK260824/`，可用 `BZK_MANIFEST_DIR` 指定。医生草稿和已完成的结论保存在 `.local/reviews.sqlite3`，可用 `BZK_REVIEW_DB` 指定其他数据库路径。
+
+#### 界面与操作
 
 阅片 Web 应用通过 Uvicorn 运行 Python ASGI 服务。左侧任务列表和右侧导航参考[示例一（列表与导航）](./imgs/example_interface_1.jpg)和[示例二（状态筛选）](./imgs/example_interface_2.jpg)。
 
@@ -65,6 +80,16 @@ python scripts/build_manifest.py
 | `patient_176` | 右眼备注仅有“激光术后”，省略该眼备注行，仍显示右眼初标 |
 | `patient_187` | 左眼备注“激光术后，前膜”仅显示“前膜” |
 | `patient_206` | 左眼备注显示“PM?”，右眼显示“PM”，保留原有问号 |
+
+以上 6 个病例已通过 Chromium 浏览器验收，同时验证了状态筛选、原序号导航、候选切换、原图放大和草稿恢复。要复跑[浏览器验收](./tests/test_reader.py)，在服务的 Python 环境中安装 Playwright 和 Chromium，然后运行下列命令。测试自动启动临时端口并使用独立数据库。
+
+```bash
+python -m pip install playwright
+python -m playwright install chromium
+python tests/test_reader.py
+```
+
+如果本机已有 Chromium，可通过环境变量 `BZK_TEST_CHROMIUM` 指定其可执行文件路径。
 
 ### 第三阶段　实现医生标注、自动保存与审核流转
 
