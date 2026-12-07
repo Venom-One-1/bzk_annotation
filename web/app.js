@@ -20,12 +20,16 @@ function currentTasks() {
   return state.tasks.filter(task => state.filter === 'all' || task.status === state.filter);
 }
 
-function makeSession(task) {
+function selectedImages(task) {
   const selected = {};
   for (const [eye, info] of Object.entries(task.eyes)) {
     selected[eye] = {top: info.top.default_index, bottom: info.bottom.default_index};
   }
-  const ctx = {task, selected, version: 0, saved: 0, timer: null, saving: null, conflict: false, error: '',
+  return selected;
+}
+
+function makeSession(task) {
+  const ctx = {task, selected: selectedImages(task), version: 0, saved: 0, timer: null, saving: null, conflict: false, error: '',
     confirmed: packAnswers(task.answers), sent: [], recovery: ''};
   restoreDraft(ctx);
   return ctx;
@@ -348,9 +352,7 @@ function renderControls() {
   byId('complete-task').disabled = state.busy || !ctx || ctx.conflict || !canComplete(ctx) ||
     (ctx.task.status === 'done' && ctx.version === ctx.saved);
   if (!ctx) return;
-  const status = byId('task-status');
-  status.dataset.state = filterValues[ctx.task.status];
-  status.textContent = statusNames[ctx.task.status];
+  displayStatus(ctx.task.status);
   for (const el of byId('eyes').querySelectorAll('input,textarea')) el.disabled = ctx.conflict;
   const save = byId('save-state');
   save.dataset.state = ctx.error ? 'error' : ctx.saving ? 'saving' : 'saved';
@@ -446,7 +448,7 @@ function buildSlot(ctx, eye, name) {
   return el;
 }
 
-function buildEye(ctx, eye) {
+function buildEye(ctx, eye, readOnly) {
   const details = ctx.task.eyes[eye];
   const answer = ctx.task.answers[eye];
   const element = cloneTemplate('eye-template');
@@ -457,6 +459,21 @@ function buildEye(ctx, eye) {
   const noteRow = element.querySelector('.reference-note-row');
   noteRow.hidden = !details.note;
   element.querySelector('.reference-note').textContent = details.note || '';
+  const labels = {positive: ctx.task.disease + '阳性', negative: ctx.task.disease + '阴性', other: '其他'};
+  if (readOnly) {
+    const summary = cloneTemplate('review-summary-template');
+    summary.querySelector('.review-conclusion').textContent = labels[answer.choice] || '未填写';
+    summary.querySelector('.review-other-note').textContent = answer.note || '—';
+    summary.querySelector('.review-doctor-note').textContent = answer.doctor_note || '—';
+    element.querySelector('.assessment').replaceWith(summary);
+  } else {
+    bindAssessment(ctx, eye, element, answer, labels);
+  }
+  element.querySelector('.image-slots').replaceChildren(buildSlot(ctx, eye, 'top'), buildSlot(ctx, eye, 'bottom'));
+  return element;
+}
+
+function bindAssessment(ctx, eye, element, answer, labels) {
   const doctorNote = element.querySelector('.doctor-note');
   doctorNote.value = answer.doctor_note || '';
   element.querySelector('.doctor-note-entry').open = Boolean(doctorNote.value);
@@ -476,7 +493,6 @@ function buildEye(ctx, eye) {
     answer.note = field.value;
     markEdited(ctx, 300);
   });
-  const labels = {positive: ctx.task.disease + '阳性', negative: ctx.task.disease + '阴性', other: '其他'};
   for (const input of choices.querySelectorAll('input[type=radio]')) {
     input.name = 'answer-' + eye;
     input.checked = input.value === answer.choice;
@@ -494,8 +510,20 @@ function buildEye(ctx, eye) {
       if (other) field.focus({preventScroll: true});
     });
   }
-  element.querySelector('.image-slots').replaceChildren(buildSlot(ctx, eye, 'top'), buildSlot(ctx, eye, 'bottom'));
-  return element;
+}
+
+function displayStatus(value) {
+  const status = byId('task-status');
+  status.dataset.state = filterValues[value];
+  status.textContent = statusNames[value];
+}
+
+function displayTask(ctx, readOnly) {
+  const task = ctx.task;
+  byId('task-number').textContent = task.number;
+  byId('patient-id').textContent = task.patient_id;
+  byId('target-disease').textContent = task.disease;
+  byId('eyes').replaceChildren(...Object.keys(task.eyes).map(eye => buildEye(ctx, eye, readOnly)));
 }
 
 function renderScreen() {
@@ -505,19 +533,13 @@ function renderScreen() {
   filterControl().value = filterValues[state.filter];
   byId('task-detail').hidden = !ctx;
   byId('detail-empty').hidden = !!ctx;
-  const eyes = byId('eyes');
-  eyes.replaceChildren();
   if (!ctx) {
+    byId('eyes').replaceChildren();
     byId('detail-empty').textContent = '当前筛选下没有任务';
     renderControls();
     return;
   }
-  byId('task-number').textContent = ctx.task.number;
-  byId('patient-id').textContent = ctx.task.patient_id;
-  byId('target-disease').textContent = ctx.task.disease;
-  for (const eye of ['OD', 'OS']) {
-    if (ctx.task.eyes[eye]) eyes.appendChild(buildEye(ctx, eye));
-  }
+  displayTask(ctx, false);
   renderControls();
   const current = byId('task-list').querySelector('[aria-current=true]');
   if (current) current.scrollIntoView({block: 'nearest', inline: 'nearest'});
@@ -604,8 +626,54 @@ function setupViewer() {
   });
 }
 
+async function openResearch(event) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (state.busy) return;
+  setBusy(true);
+  try {
+    if (!state.active || await saveDraft(state.active)) location.assign('/research');
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function showResearchTask(params) {
+  document.body.classList.add('review-mode');
+  document.title = '阅片回看 · 北自科';
+  byId('reader-title').textContent = '阅片回看';
+  byId('readonly-label').hidden = false;
+  const link = byId('research-link');
+  const results = new URL('/research', location.origin);
+  for (const name of ['disease', 'status', 'choice']) {
+    if (params.get(name)) results.searchParams.set(name, params.get(name));
+  }
+  link.href = results.href;
+  link.textContent = '返回研究结果';
+  try {
+    const id = params.get('task');
+    if (!id) throw new Error('缺少任务编号');
+    const task = await request(apiPath(id));
+    displayTask({task, selected: selectedImages(task)}, true);
+    displayStatus(task.status);
+    const excluded = Object.keys(eyeNames).filter(eye => !task.eyes[eye]);
+    if (excluded.length) {
+      const note = byId('excluded-eye');
+      note.textContent = excluded.map(eye => eyeNames[eye] + ' · 无影像、未参与审核').join('，');
+      note.hidden = false;
+    }
+    byId('task-detail').hidden = false;
+    byId('detail-empty').hidden = true;
+  } catch (error) {
+    byId('detail-empty').textContent = '无法载入此任务，请返回研究结果重新打开。';
+  }
+}
+
 async function start() {
   setupViewer();
+  const params = new URLSearchParams(location.search);
+  if (params.get('mode') === 'research') return showResearchTask(params);
+  byId('research-link').addEventListener('click', openResearch);
   byId('prev-task').addEventListener('click', () => navigate('previous'));
   byId('next-task').addEventListener('click', () => navigate('next'));
   byId('complete-task').addEventListener('click', finishTask);

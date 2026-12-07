@@ -1,6 +1,8 @@
 """Browser acceptance for the reading workstation. Uses an isolated SQLite file."""
 
+import json
 import os
+import re
 import socket
 import sqlite3
 import subprocess
@@ -11,8 +13,10 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 from urllib.error import URLError
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import ProxyHandler, build_opener
 
+from openpyxl import load_workbook
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -475,6 +479,212 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#save-state")).to_have_text("全部任务已审核完成")
         expect(self.page.locator("#count-completed")).to_have_text(str(len(tasks)))
         expect(self.page.locator("#complete-task")).to_be_disabled()
+
+    def research_download(self):
+        with self.page.expect_download() as pending:
+            self.page.locator("#export-results").click()
+        download = pending.value
+        self.assertTrue(download.suggested_filename.endswith(".xlsx"))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "results.xlsx"
+            download.save_as(path)
+            book = load_workbook(path, data_only=False, read_only=True)
+            try:
+                rows = iter(book["逐眼审核结果"].rows)
+                columns = [cell.value for cell in next(rows)]
+                records = []
+                for cells in rows:
+                    self.assertFalse(any(cell.data_type == "f" for cell in cells),
+                                     "导出的逐眼记录中包含可执行的 Excel 公式")
+                    records.append(dict(zip(columns, (cell.value for cell in cells))))
+            finally:
+                book.close()
+        keys = [(row["本批患者编号"], row["眼别"]) for row in records]
+        self.assertEqual(len(keys), len(set(keys)), "逐眼导出出现重复行")
+        return dict(zip(keys, records))
+
+    def test_stage4_trials_filters_and_downloaded_workbook(self):
+        # (choice, other explanation, doctor note) are deliberately distinct per eye.
+        cases = {
+            "patient_187": ("已标注", {"OD": ("positive", "", "=对照\n上次影像"), "OS": ("other", "前膜", "左眼随访")}),
+            "patient_245": ("标注中", {"OD": ("negative", "", "下排缺图"), "OS": (None, "", "")}),
+            "patient_260": ("已标注", {"OD": ("other", "未见异常", "单眼随访")}),
+            "patient_305": ("已标注", {"OD": ("negative", "", "参考结构帧"), "OS": ("positive", "", "")}),
+            "patient_310": ("标注中", {"OD": (None, "", "下次复查")}),
+        }
+        for patient, (status, answers) in cases.items():
+            with self.subTest(patient=patient):
+                self.visit(patient)
+                expect(self.page.locator(".eye-card")).to_have_count(len(answers))
+                for side, (choice, explanation, doctor_note) in answers.items():
+                    eye = self.eye(side)
+                    for slot in ("top", "bottom"):
+                        if (patient, slot) in {("patient_305", "top"), ("patient_245", "bottom")}:
+                            expect(self.slot(side, slot).locator(".slot-message")).to_contain_text("缺少")
+                        else:
+                            self.check_image(side, slot)
+                    if choice:
+                        eye.locator(f"label:has(input[value={choice}])").click()
+                    if explanation:
+                        eye.locator(".other-note").fill(explanation)
+                    if doctor_note:
+                        eye.locator(".doctor-note-entry summary").click()
+                        eye.locator(".doctor-note").fill(doctor_note)
+                if status == "已标注":
+                    self.page.locator("#complete-task").click()
+                    expect(self.page.locator("#patient-id")).not_to_have_text(patient)
+                else:
+                    expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
+
+        self.page.locator("#research-link").click()
+        expect(self.page.locator("#result-count")).to_contain_text("276")
+        reviewed = self.page.locator(".result-row[data-patient=patient_187][data-eye=OS]")
+        expect(reviewed.locator("td[data-col='其他说明']")).to_have_text("前膜")
+        expect(reviewed.locator("td[data-col='医生备注']")).to_have_text("左眼随访")
+        all_rows = self.research_download()
+
+        directory = ROOT / "data/BZK260824"
+        tasks = json.loads((directory / "tasks.json").read_text())["tasks"]
+        sources = json.loads((directory / "eye_images.json").read_text())["eyes"]
+        eyes = {(entry["task_id"], entry["eye"]): entry for entry in sources}
+        self.assertEqual(len(all_rows), 276)
+        self.assertEqual(len(eyes), 276)
+        titles = {"positive": "阳性", "negative": "阴性"}
+        modalities = {"CFP": "彩照（CFP）", "SLO": "SLO", "OCT": "独立 OCT", "OCTA": "OCTA 结构 B 扫描"}
+        for number, task in enumerate(tasks, 1):
+            patient = task["patient_id"]
+            status, answers = cases.get(patient, ("未标注", {}))
+            disease = "PM-CNV" if task["target_disease"] == "CNV" else task["target_disease"]
+            for side, reference in task["eyes"].items():
+                with self.subTest(exported_patient=patient, eye=side):
+                    row = all_rows[patient, side]
+                    self.assertEqual(row["任务标识"], task["task_id"])
+                    self.assertEqual(row["任务序号"], number)
+                    self.assertEqual(row["目标疾病"], disease)
+                    self.assertEqual(row["魏奇杰初步标注"], re.sub(r"(?<!PM-)CNV", "PM-CNV", reference["qijie_label"]))
+                    self.assertEqual(row["任务审核状态"], status)
+                    participation = "参与审核" if reference["visible"] else "无影像、未参与审核"
+                    self.assertEqual(row["审核参与情况"], participation)
+                    choice, other, doctor = answers.get(side, (None, "", ""))
+                    conclusion = disease + titles[choice] if choice in titles else "其他" if choice == "other" else None
+                    self.assertEqual(row["医生结论"], conclusion)
+                    self.assertEqual(row["其他说明"] or "", other)
+                    self.assertEqual(row["医生备注"] or "", doctor)
+                    for position, prefix in [("top", "上排"), ("bottom", "下排")]:
+                        slot = eyes[task["task_id"], side][position]
+                        candidate = slot["candidates"][slot["default_index"]] if slot["candidates"] else {}
+                        source = modalities[candidate["modality"]] if candidate else slot["missing_reason"]
+                        self.assertEqual(row[prefix + "默认影像来源"] or "", source or "")
+                        self.assertEqual(row[prefix + "默认影像路径"] or "", candidate.get("path", ""))
+                        self.assertEqual(row[prefix + "默认拍摄日期"] or "", candidate.get("capture_date") or "")
+                        if position == "bottom":
+                            self.assertEqual(row["下排默认原始帧号"], candidate.get("frame_index"))
+
+        # The same three-way intersection controls the visible grid and the real XLSX.
+        for field, value in (("disease", "PM-CNV"), ("status", "done"), ("choice", "negative")):
+            self.page.locator(f"#{field}-filter").select_option(value)
+        result = self.page.locator("#result-rows .result-row")
+        expect(result).to_have_count(1)
+        expect(result).to_have_attribute("data-patient", "patient_305")
+        expect(result).to_have_attribute("data-eye", "OD")
+        expect(result.locator(".initial-label")).to_have_text("无PM-CNV")
+        expect(result.locator(".conclusion")).to_have_text("PM-CNV阴性")
+        expect(result.locator(".doctor-note-text")).to_contain_text("参考结构帧")
+        key = ("patient_305", "OD")
+        trace = result.locator(".source-trace")
+        trace.locator("summary").click()
+        expect(trace.locator(".top-source")).to_have_text("缺少彩照或 SLO")
+        expect(trace.locator(".bottom-source")).to_have_text("OCTA 结构 B 扫描")
+        expect(trace.locator(".bottom-path")).to_have_text(all_rows[key]["下排默认影像路径"])
+        expect(trace.locator(".frame-index")).to_have_text(str(all_rows[key]["下排默认原始帧号"]))
+        self.assertEqual(self.research_download(), {key: all_rows[key]})
+
+        self.page.locator("#status-filter").select_option("draft")
+        self.page.locator("#choice-filter").select_option("unanswered")
+        expect(result).to_have_count(1)
+        expect(result).to_have_attribute("data-patient", "patient_310")
+        expect(result).to_have_attribute("data-eye", "OD")
+        self.page.locator("#choice-filter").select_option("excluded")
+        expect(result).to_have_attribute("data-eye", "OS")
+        expect(result.locator(".participation")).to_have_text("无影像、未参与审核")
+        key = ("patient_310", "OS")
+        self.assertEqual(self.research_download(), {key: all_rows[key]})
+
+        # Completing this task in another window changes this exact filtered result.
+        download_link = self.page.locator("#export-results")
+        export_url = download_link.evaluate("link => link.href")
+        self.assertIn("snapshot", parse_qs(urlsplit(export_url).query))
+        self.seed_review({"id": all_rows[key]["任务标识"]}, complete=True)
+        self.assertEqual(self.page.request.get(export_url).status, 409)
+        download_link.click()
+        expect(self.page.locator("#research-error")).to_be_visible()
+        self.page.locator("#retry-load").click()
+        expect(self.page.locator("#result-count")).to_contain_text("共 0 眼")
+        expect(result).to_have_count(0)
+        self.assertEqual(self.research_download(), {})
+
+    def test_stage4_readonly_review_preserves_filters_and_local_draft(self):
+        self.visit("patient_260")
+        eye = self.eye("OD")
+        eye.locator("label:has(input[value=other])").click()
+        eye.locator(".other-note").fill("未见异常")
+        eye.locator(".doctor-note-entry summary").click()
+        # Navigate in the same event-loop turn as the last input to exercise the debounce window.
+        eye.locator(".doctor-note").evaluate("""field => {
+            field.value = '服务器已保存';
+            field.dispatchEvent(new Event('input', {bubbles: true}));
+            document.querySelector('#research-link').click();
+        }""")
+        expect(self.page.locator("#result-count")).to_contain_text("276")
+        task_id = "BZK260824:patient_260:DR"
+        endpoint = self.url + "/api/tasks/" + task_id
+        persisted = self.page.request.get(endpoint).json()
+        self.assertEqual(persisted["answers"]["OD"]["doctor_note"], "服务器已保存")
+        for field, value in (("disease", "DR"), ("status", "draft"), ("choice", "other")):
+            self.page.locator(f"#{field}-filter").select_option(value)
+        result = self.page.locator("#result-rows .result-row")
+        expect(result).to_have_count(1)
+        expect(result.locator(".doctor-note-text")).to_contain_text("服务器已保存")
+        filters = {"disease": ["DR"], "status": ["draft"], "choice": ["other"]}
+        link = result.locator(".task-review-link")
+        link_params = parse_qs(urlsplit(link.get_attribute("href")).query)
+        self.assertEqual(link_params, dict(filters, task=[task_id], mode=["research"]))
+
+        # A tab may hold a newer unsent local answer. Read-only access must never
+        # restore, write, or remove it, even if its revision is still current.
+        cache_key = "bzk-review:draft:" + task_id
+        cache = self.page.evaluate("""([key, task]) => {
+            const pack = a => JSON.stringify(a, ['OD','OS','choice','note','doctor_note']);
+            const local = structuredClone(task.answers);
+            local.OD.doctor_note = '本地尚未上传';
+            const record = JSON.stringify({revision: task.revision, status: task.status,
+                base: pack(task.answers), latest: pack(local), sent: []});
+            sessionStorage.setItem(key, record);
+            return record;
+        }""", [cache_key, persisted])
+        writes = []
+        self.page.on("request", lambda req: writes.append(req.url) if req.method == "PUT" else None)
+        link.click()
+        expect(self.page.locator("#patient-id")).to_have_text("patient_260")
+        expect(self.page.get_by_text("阅片回看", exact=True)).to_be_visible()
+        expect(eye.locator(".review-conclusion")).to_have_text("其他")
+        expect(eye.locator(".review-other-note")).to_have_text("未见异常")
+        expect(eye.locator(".review-doctor-note")).to_have_text("服务器已保存")
+        expect(eye.locator("input,textarea")).to_have_count(0)
+        expect(self.page.locator("#complete-task")).to_be_hidden()
+        expect(self.page.get_by_text("左眼（OS） · 无影像、未参与审核", exact=True)).to_be_visible()
+        self.check_image("OD", "bottom")
+        self.slot("OD", "bottom").locator(".image-button").click()
+        expect(self.page.locator("#viewer")).to_be_visible()
+        self.page.keyboard.press("Escape")
+        self.page.locator("#research-link").click()
+        expect(result).to_have_count(1)
+        for field, values in filters.items():
+            expect(self.page.locator(f"#{field}-filter")).to_have_value(values[0])
+        self.assertEqual(self.page.evaluate("key => sessionStorage.getItem(key)", cache_key), cache)
+        self.assertEqual(writes, [])
+        latest = self.page.request.get(endpoint).json()
+        self.assertEqual((latest["revision"], latest["answers"]), (persisted["revision"], persisted["answers"]))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153f41">
+  <title>研究回看 · 逐眼阅片</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/research.css">
+  <script src="/static/research.js" defer></script>
+</head>
+<body>
+  <header class="app-bar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span>逐眼阅片</div>
+    <div class="dataset"><span>北自科数据集</span><strong>BZK260824</strong></div>
+  </header>
+  <main class="research">
+    <div class="research-heading">
+      <h1>研究回看</h1>
+      <a id="open-annotation" class="back-link" href="/">返回阅片标注</a>
+    </div>
+    <section class="result-panel" aria-label="逐眼研究数据">
+      <form class="filters" id="research-filters" aria-label="筛选逐眼数据">
+        <label for="disease-filter">目标疾病
+          <select id="disease-filter" name="disease"><option value="">全部疾病</option></select>
+        </label>
+        <label for="status-filter">任务审核状态
+          <select id="status-filter" name="status">
+            <option value="">全部状态</option><option value="new">未标注</option>
+            <option value="draft">标注中</option><option value="done">已标注</option>
+          </select>
+        </label>
+        <label for="choice-filter">逐眼结论
+          <select id="choice-filter" name="choice">
+            <option value="">全部结论</option><option value="positive">阳性</option>
+            <option value="negative">阴性</option><option value="other">其他</option>
+            <option value="unanswered">尚未填写</option><option value="excluded">无影像、未参与审核</option>
+          </select>
+        </label>
+      </form>
+      <div class="result-toolbar">
+        <div class="result-heading"><h2>逐眼结果</h2><span id="result-count" role="status" aria-live="polite"></span></div>
+        <a id="export-results" class="export-link" aria-disabled="true" tabindex="-1" download><i aria-hidden="true" class="export-icon">↓</i>导出当前结果（Excel）</a>
+      </div>
+      <div id="load-message" role="status" class="load-message">正在读取逐眼结果…</div>
+      <div id="research-error" role="alert" class="load-message error-message" hidden>
+        <span id="error-message"></span><button type="button" id="retry-load">重试</button>
+      </div>
+      <div class="table-scroll" id="result-table-wrap" tabindex="0" aria-label="逐眼结果列表" hidden>
+        <table class="result-table" aria-label="逐眼结果">
+          <colgroup>
+            <col class="patient-col"><col class="disease-col"><col class="label-col"><col class="conclusion-col">
+            <col class="other-col"><col class="notes-col"><col class="sources-col"><col class="status-col"><col class="link-col">
+          </colgroup>
+          <thead><tr>
+            <th scope="col">患者 / 眼别</th><th scope="col">目标疾病</th><th scope="col">魏奇杰初步标注</th>
+            <th scope="col">医生结论</th><th scope="col">其他说明</th><th scope="col">医生备注</th><th scope="col">默认影像来源</th>
+            <th scope="col">任务审核状态</th><th scope="col">回看</th>
+          </tr></thead>
+          <tbody id="result-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <template id="result-template">
+    <tr class="result-row">
+      <td data-col="患者 / 眼别"><strong class="patient-id"></strong><small class="eye-identity"></small></td>
+      <td data-col="目标疾病" class="disease"></td>
+      <td data-col="魏奇杰初步标注" class="initial-label"></td>
+      <td data-col="医生结论"><span class="conclusion"></span><span class="participation" hidden></span></td>
+      <td data-col="其他说明"><span class="other-note-text"></span></td>
+      <td data-col="医生备注"><span class="doctor-note-text"></span></td>
+      <td data-col="默认影像来源">
+        <details class="source-trace">
+          <summary><span class="source-list"><span class="top-source"></span><span class="bottom-source"></span></span></summary>
+          <dl class="source-detail">
+            <div><dt>上排路径</dt><dd class="top-path"></dd></div>
+            <div><dt>上排拍摄日期</dt><dd class="top-date"></dd></div>
+            <div><dt>下排路径</dt><dd class="bottom-path"></dd></div>
+            <div><dt>下排拍摄日期</dt><dd class="bottom-date"></dd></div>
+            <div><dt>原始帧号</dt><dd class="frame-index"></dd></div>
+          </dl>
+        </details>
+        <span class="no-images" hidden>无影像</span>
+      </td>
+      <td data-col="任务审核状态"><span class="state-label"></span></td>
+      <td class="review-cell"><a class="task-review-link">回看任务</a></td>
+    </tr>
+  </template>
+</body>
+</html>

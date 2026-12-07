@@ -10,8 +10,8 @@
 </head>
 <body>
   <header class="app-bar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span>逐眼阅片</div>
-    <div class="dataset"><span>北自科数据集</span><strong>BZK260824</strong></div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span><span id="reader-title">逐眼阅片</span></div>
+    <div class="dataset"><span>北自科数据集</span><strong>BZK260824</strong><a id="research-link" href="/research">研究结果</a></div>
   </header>
 
   <div class="workbench">
@@ -42,7 +42,7 @@
       <section id="task-detail" aria-labelledby="patient-id" hidden>
         <div class="task-heading">
           <div class="task-identity">
-            <div class="task-kicker"><span>任务 <b id="task-number"></b></span><span id="task-status" class="state-label"></span></div>
+            <div class="task-kicker"><span>任务 <b id="task-number"></b></span><span id="task-status" class="state-label"></span><span id="readonly-label" hidden>只读</span></div>
             <div class="patient-line"><h1 id="patient-id"></h1><span class="disease-label">患者级标签 <strong id="target-disease"></strong></span></div>
           </div>
           <div class="task-actions">
@@ -54,6 +54,7 @@
             <span id="save-state" class="save-state" role="status" aria-live="polite"></span>
           </div>
         </div>
+        <p id="excluded-eye" hidden></p>
         <div id="eyes" class="eye-grid"></div>
       </section>
     </main>
@@ -94,6 +95,14 @@
       </fieldset>
       <div class="image-slots"></div>
     </article>
+  </template>
+
+  <template id="review-summary-template">
+    <dl class="review-summary" aria-label="已保存的医生标注">
+      <div><dt>医生结论</dt><dd class="review-conclusion"></dd></div>
+      <div><dt>其他说明</dt><dd class="review-other-note"></dd></div>
+      <div><dt>医生备注</dt><dd class="review-doctor-note"></dd></div>
+    </dl>
   </template>
 
   <template id="slot-template">

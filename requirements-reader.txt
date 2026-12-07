@@ -1,3 +1,4 @@
 starlette==1.6.0
 uvicorn==0.53.0
 Pillow==11.3.0
+openpyxl==3.1.5

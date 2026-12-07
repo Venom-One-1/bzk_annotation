@@ -1,0 +1,96 @@
+.research {
+  width: min(100%, 1680px); margin-inline: auto; padding: clamp(16px, 2.4vw, 36px);
+}
+.research-heading, .result-heading, .result-toolbar, .back-link, .export-link {
+  display: flex; align-items: center;
+}
+.research-heading, .result-toolbar { justify-content: space-between; gap: 12px; }
+.research-heading { margin-bottom: 17px; }
+.research-heading h1 { margin: 0; font-size: clamp(22px, 2vw, 29px); font-weight: 650; }
+.back-link, .task-review-link { color: var(--teal); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.back-link { font-size: 14px; text-decoration: none; }
+.back-link::before { content: "‹"; font-size: 18px; margin-right: 5px; }
+a:focus-visible, .table-scroll:focus-visible { outline: 3px solid #288d81; outline-offset: 2px; }
+.back-link:hover, .task-review-link:hover { text-decoration: underline; }
+.result-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px 18px; padding: 16px 19px; background: #f8fbf9; border-bottom: 1px solid var(--line); }
+.filters label { display: grid; gap: 5px; color: var(--secondary); font-size: 13px; font-weight: 600; }
+.filters select, .filters #status-filter {
+  width: 175px; min-width: 0; height: 34px; padding: 0 9px; color: var(--ink);
+  background: #fff; border: 1px solid #c5d3cc; border-radius: 5px; font: inherit; font-weight: 400;
+}
+.result-toolbar { flex-wrap: wrap; padding: 13px 19px; }
+.result-heading { gap: 11px; flex-wrap: wrap; }
+.result-heading h2 { font-size: 17px; font-weight: 650; }
+#result-count { color: var(--secondary); font-size: 13px; font-variant-numeric: tabular-nums; }
+.export-link {
+  align-items: center; gap: 7px; min-height: 33px; padding: 5px 11px; color: #fff; background: #17685c;
+  border: 1px solid #145f55; border-radius: 5px; text-decoration: none; font-weight: 600; font-size: 13px;
+}
+.export-link:hover[href] { background: #0c5b52; }
+.export-link[aria-disabled="true"] { opacity: .53; cursor: default; }
+.export-icon { display: inline-block; font: 16px/1 var(--mono); border-bottom: 1px solid; }
+.table-scroll { max-height: calc(100vh - 267px); max-height: max(265px, calc(100dvh - 267px)); overflow: auto; scrollbar-width: thin; scrollbar-color: #aebeb4 transparent; }
+.result-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.result-table .patient-col { width: 14%; }
+.result-table .disease-col { width: 7%; }
+.result-table .label-col { width: 12%; }
+.result-table .conclusion-col { width: 10%; }
+.result-table .other-col { width: 10%; }
+.result-table .notes-col { width: 13%; }
+.result-table .sources-col { width: 18%; }
+.result-table .status-col { width: 9%; }
+.result-table .link-col { width: 7%; }
+.result-table th, .result-table td { text-align: left; padding: 10px 9px; line-height: 1.55; }
+.result-table th:first-child, .result-table td:first-child { padding-left: 19px; }
+.result-table th {
+  position: sticky; top: 0; z-index: 1; background: #eaf1ed; border-block: 1px solid #d5dfd8;
+  color: #4a6056; font-weight: 600; font-size: 12px;
+}
+.result-table td { color: var(--ink); vertical-align: top; border-bottom: 1px solid #e6ece8; font-size: 14px; overflow-wrap: anywhere; }
+.result-table tr:last-child td { border-bottom: none; }
+.result-table tbody tr:hover { background: #f8fbf9; }
+.patient-id { display: block; font: 600 14px/1.55 var(--mono); letter-spacing: -.045em; }
+.eye-identity { display: block; color: var(--secondary); font-size: 12px; }
+.conclusion:not(.muted) { font-weight: 600; }
+.initial-label, .conclusion, .other-note-text, .doctor-note-text { white-space: pre-wrap; }
+.participation, .muted, .no-images { color: var(--secondary); }
+.other-note-text:empty::after, .doctor-note-text:empty::after { content: "—"; color: var(--muted); }
+.source-trace summary { cursor: pointer; color: var(--teal); font-size: 13px; }
+.source-trace summary:hover { text-decoration: underline; text-underline-offset: 2px; }
+.source-list { display: inline-grid; vertical-align: top; max-width: calc(100% - 1.5em); }
+.source-missing { color: #805923; }
+.source-detail { margin-top: 5px; padding-left: 9px; border-left: 2px solid #c5d8cc; font-size: 12px; }
+.source-detail dt { color: var(--secondary); }
+.source-detail > div + div { margin-top: 5px; }
+.source-detail dd { overflow-wrap: anywhere; }
+.state-label { font-size: 12px; }
+.task-review-link { font-weight: 550; font-size: 13px; }
+.load-message { padding: 32px 15px; border-top: 1px solid var(--line); text-align: center; color: var(--secondary); font-size: 14px; }
+.error-message { color: #824421; background: #fffaef; }
+#retry-load { margin-left: 8px; padding: 3px 9px; border: 1px solid #c8ac91; border-radius: 4px; color: inherit; background: #fff; }
+
+@media (max-width: 950px) and (min-width: 721px) {
+  .research { padding-inline: 10px; }
+  .result-table th, .result-table td { padding-inline: 5px; }
+  .result-table th:first-child, .result-table td:first-child { padding-left: 8px; }
+  .result-table .patient-col { width: 15%; }
+  .result-table .sources-col { width: 17%; }
+}
+@media (max-width: 720px) {
+  .research { padding: 13px 9px; }
+  .research-heading { margin-bottom: 10px; }
+  .filters { gap: 8px; padding: 10px 12px; }
+  .filters label { flex: 1 1 94px; min-width: 0; }
+  .filters select, .filters #status-filter { width: 100%; font-size: 13px; }
+  .result-toolbar { padding: 10px 12px; }
+  .result-heading { gap: 4px 8px; }
+  .table-scroll { max-height: none; overflow: visible; }
+  .result-table, .result-table tbody { display: block; }
+  .result-table thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+  .result-table colgroup { display: none; }
+  .result-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; padding: 12px; border-top: 1px solid var(--line); }
+  .result-table td, .result-table td:first-child { display: block; padding: 0; border: 0; }
+  .result-table td[data-col]::before { content: attr(data-col); display: block; color: var(--muted); font-size: 11px; font-weight: 500; }
+  .review-cell { align-self: end; }
+}

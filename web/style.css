@@ -43,6 +43,17 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focu
 .brand-mark i, .eye-mark::after { position: absolute; border-radius: 50%; background: currentColor; width: 5px; height: 5px; }
 .dataset { gap: 10px; color: #c8dad6; font-size: 12px; }
 .dataset strong { font: 600 12px var(--mono); color: #f4fcf9; border-left: 1px solid #597673; padding-left: 10px; }
+#research-link { margin-left: 5px; padding: 4px 9px; border: 1px solid #749792; border-radius: 5px; color: #f4fcf9; font-size: 13px; text-decoration: none; }
+#research-link:hover, #research-link:focus-visible { background: #285752; }
+.review-mode .sidebar, .review-mode .task-actions { display: none; }
+.review-mode .workbench { display: block; }
+.review-mode .reading-room { height: 100%; max-width: 1700px; margin: auto; }
+#excluded-eye { margin: 0 0 12px; font-size: 14px; color: var(--secondary); }
+.review-summary { display: grid; align-content: start; gap: 4px; padding: 10px 13px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.review-summary div { display: grid; grid-template-columns: 4.5em minmax(0,1fr); gap: 8px; }
+.review-summary dt { color: var(--secondary); }
+.review-summary dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-conclusion { font-weight: 650; }
 
 .workbench { display: grid; grid-template-columns: clamp(222px, 18vw, 270px) minmax(0, 1fr); height: calc(100vh - 50px); height: calc(100dvh - 50px); }
 .sidebar { display: flex; flex-direction: column; overflow: hidden; min-height: 0; background: #fafcfb; border-right: 1px solid #cfdad6; }

@@ -18,6 +18,8 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from research_results import default_sources, export_results, research_results
+
 
 PROJECT = Path(__file__).resolve().parent
 EYES = ("OD", "OS")
@@ -61,6 +63,7 @@ def read_catalog(directory):
         if task_id in catalog or set(task["eyes"]) != set(EYES):
             raise ValueError(f"任务重复或来源眼记录不全 {task_id}")
         eyes = {}
+        research_eyes = {}
         for eye in EYES:
             reference = task["eyes"][eye]
             row = rows.pop((task_id, eye), None)
@@ -72,16 +75,19 @@ def read_catalog(directory):
                 name: prepare_slot(row, name, root, files)
                 for name in SLOT_MODALITIES
             }
+            label = display_disease(manifest["batch"], reference["qijie_label"])
+            research_eyes[eye] = {"label": label, **default_sources(row)}
             if row["visible"]:
                 eyes[eye] = {
-                    "label": display_disease(manifest["batch"], reference["qijie_label"]),
+                    "label": label,
                     "note": reference_note(reference["qijie_note"]),
                     **slots,
                 }
         if not eyes:
             raise ValueError(f"任务没有可展示眼 {task_id}")
         catalog[task_id] = {"id": task_id, "number": number, "patient_id": patient,
-                            "disease": display_disease(manifest["batch"], task["target_disease"]), "eyes": eyes}
+                            "disease": display_disease(manifest["batch"], task["target_disease"]),
+                            "eyes": eyes, "research_eyes": research_eyes}
     if rows:
         raise ValueError("逐眼影像清单存在没有对应任务的眼记录")
     return catalog, files
@@ -167,7 +173,8 @@ def task_detail(request):
     task = task_by_id(request)
     with closing(sqlite3.connect(request.app.state.db_path)) as db:
         status, revision, answers = read_review(db, task)
-    return JSONResponse({**task, "status": status, "revision": revision, "answers": answers},
+    view = {key: task[key] for key in ("id", "number", "patient_id", "disease", "eyes")}
+    return JSONResponse({**view, "status": status, "revision": revision, "answers": answers},
                         headers={"Cache-Control": "no-store"})
 
 
@@ -265,6 +272,10 @@ def index(request):
     return FileResponse(PROJECT / "web" / "index.html")
 
 
+def research_page(request):
+    return FileResponse(PROJECT / "web" / "research.html")
+
+
 async def error_json(request, exc):
     return JSONResponse({"error": exc.detail}, status_code=exc.status_code, headers=exc.headers)
 
@@ -280,6 +291,9 @@ def create_app():
 
     return Starlette(routes=[
         Route("/", index),
+        Route("/research", research_page),
+        Route("/api/research", research_results),
+        Route("/api/research/export.xlsx", export_results),
         Route("/api/tasks", tasks),
         Route("/api/tasks/{task_id}", task_detail),
         Route("/api/tasks/{task_id}/review", save_review, methods=["PUT"]),
