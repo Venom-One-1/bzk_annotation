@@ -25,7 +25,77 @@ function makeSession(task) {
   for (const [eye, info] of Object.entries(task.eyes)) {
     selected[eye] = {top: info.top.default_index, bottom: info.bottom.default_index};
   }
-  return {task, selected, version: 0, saved: 0, timer: null, saving: null, conflict: false, error: ''};
+  const ctx = {task, selected, version: 0, saved: 0, timer: null, saving: null, conflict: false, error: '',
+    confirmed: packAnswers(task.answers), sent: [], recovery: ''};
+  restoreDraft(ctx);
+  return ctx;
+}
+
+// Stable field order also makes the sent snapshot independent of later edits.
+function packAnswers(answers) {
+  return JSON.stringify(answers, ['OD', 'OS', 'choice', 'note']);
+}
+
+function cacheKey(ctx) {
+  return 'bzk-review:draft:' + ctx.task.id;
+}
+
+function cacheDraft(ctx) {
+  const key = cacheKey(ctx);
+  try {
+    if (ctx.saved === ctx.version) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify({
+      revision: ctx.task.revision, status: ctx.task.status, base: ctx.confirmed,
+      sent: ctx.sent, latest: packAnswers(ctx.task.answers)
+    }));
+  } catch {
+    // The unsaved-changes prompt still protects tabs where storage is unavailable.
+  }
+}
+
+function knownWrite(server, revision, sent) {
+  if (server.revision !== revision + 1 || server.status === 'done') return false;
+  return sent.includes(packAnswers(server.answers));
+}
+
+function restoreDraft(ctx) {
+  const task = ctx.task;
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(cacheKey(ctx)));
+    if (!pending) return;
+    const answers = JSON.parse(pending.latest);
+    const eyes = Object.keys(task.eyes);
+    if (eyes.length !== Object.keys(answers).length || !eyes.every(eye => {
+      const a = answers[eye];
+      return a && [null, 'positive', 'negative', 'other'].includes(a.choice) &&
+        typeof a.note === 'string' && (a.choice === 'other' || a.note === '');
+    }) || !Array.isArray(pending.sent) || !Number.isInteger(pending.revision)) {
+      cacheDraft(ctx);
+      return;
+    }
+    const sameBase = pending.revision === task.revision && pending.status === task.status &&
+      pending.base === ctx.confirmed;
+    if (pending.latest === ctx.confirmed && !(sameBase && pending.sent.some(a => a !== ctx.confirmed))) {
+      cacheDraft(ctx);
+      return;
+    }
+    if (!sameBase && !knownWrite(task, pending.revision, pending.sent)) {
+      const choices = {positive: task.disease + '阳性', negative: task.disease + '阴性', other: '其他'};
+      const local = eyes.map(eye => {
+        const a = answers[eye];
+        return eyeNames[eye] + ' ' + (choices[a.choice] || '未填写') + (a.note ? '（' + a.note + '）' : '');
+      });
+      ctx.recovery = '已载入服务器上的新记录。请核对本页上次未保存的修改：' + local.join('，');
+      return;
+    }
+    task.answers = answers;
+    ctx.sent = sameBase ? pending.sent : [];
+    ctx.version++;
+    cacheDraft(ctx);
+    ctx.timer = setTimeout(() => saveDraft(ctx), 0);
+  } catch {
+    // A malformed or unavailable local draft cannot replace the server record.
+  }
 }
 
 function canComplete(ctx) {
@@ -41,12 +111,16 @@ function clearTimer(ctx) {
   ctx.timer = null;
 }
 
-async function putReview(ctx, complete) {
+async function putReview(ctx, complete, answers = ctx.task.answers) {
   const result = await request(apiPath(ctx.task.id) + '/review', {
     method: 'PUT',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({answers: ctx.task.answers, complete, revision: ctx.task.revision})
+    body: JSON.stringify({answers, complete, revision: ctx.task.revision})
   });
+  applyServerReview(ctx, result);
+}
+
+function applyServerReview(ctx, result) {
   const changed = result.status !== ctx.task.status;
   ctx.task.status = result.status;
   ctx.task.revision = result.revision;
@@ -73,8 +147,27 @@ function saveDraft(ctx) {
     try {
       while (ctx.saved !== ctx.version) {
         const snapshot = ctx.version;
-        await putReview(ctx, false);
-        ctx.saved = snapshot;
+        const latest = packAnswers(ctx.task.answers);
+        // If the user reverted an edit during an unacknowledged write, first
+        // settle that write so it cannot arrive after a no-op save of the base.
+        const sent = latest === ctx.confirmed ? ctx.sent.find(a => a !== latest) || latest : latest;
+        if (!ctx.sent.includes(sent)) ctx.sent.push(sent);
+        cacheDraft(ctx);
+        try {
+          await putReview(ctx, false, JSON.parse(sent));
+          ctx.confirmed = sent;
+          if (sent === latest) ctx.saved = snapshot;
+        } catch (error) {
+          if (error.status !== 409) throw error;
+          const remote = await request(apiPath(ctx.task.id));
+          const received = packAnswers(remote.answers);
+          if (received === packAnswers(ctx.task.answers)) ctx.saved = ctx.version;
+          else if (!knownWrite(remote, ctx.task.revision, ctx.sent)) throw error;
+          applyServerReview(ctx, remote);
+          ctx.confirmed = received;
+        }
+        ctx.sent = [];
+        cacheDraft(ctx);
       }
       return true;
     } catch (error) {
@@ -94,6 +187,8 @@ function markEdited(ctx, delay) {
   if (ctx !== state.active || state.busy || ctx.conflict) return;
   ctx.version++;
   ctx.error = '';
+  ctx.recovery = '';
+  cacheDraft(ctx);
   clearTimer(ctx);
   ctx.timer = setTimeout(() => saveDraft(ctx), delay);
   renderControls();
@@ -164,13 +259,20 @@ async function finishTask() {
     try {
       await putReview(ctx, true);
     } catch (error) {
-      reportWriteError(ctx, error);
-      return;
+      // A lost response can follow a committed write. Verify the exact result before advancing.
+      const latest = await request(apiPath(ctx.task.id)).catch(() => null);
+      if (latest?.status !== 'done' || packAnswers(latest.answers) !== packAnswers(ctx.task.answers)) {
+        reportWriteError(ctx, error);
+        return;
+      }
+      applyServerReview(ctx, latest);
     }
+    ctx.recovery = '';
+    cacheDraft(ctx);
     state.tasks = (await request('/api/tasks')).tasks;
     const index = state.tasks.findIndex(task => task.id === ctx.task.id);
     const remaining = [...state.tasks.slice(index + 1), ...state.tasks.slice(0, index)];
-    const next = remaining.find(task => task.status !== 'done');
+    const next = remaining.find(task => task.status === 'new') || remaining.find(task => task.status === 'draft');
     if (next) {
       state.active = makeSession(await request(apiPath(next.id)));
       next.status = state.active.task.status;
@@ -252,6 +354,17 @@ function renderControls() {
       retry.addEventListener('click', () => ctx.version !== ctx.saved ? saveDraft(ctx) : finishTask());
       save.append(' ', retry);
     }
+  } else if (ctx.recovery) {
+    save.textContent = ctx.recovery;
+    const discard = document.createElement('button');
+    discard.type = 'button';
+    discard.textContent = '采用服务器记录';
+    discard.addEventListener('click', () => {
+      ctx.recovery = '';
+      cacheDraft(ctx);
+      renderControls();
+    });
+    save.append(' ', discard);
   } else if (ctx.saving || ctx.version !== ctx.saved) save.textContent = '正在保存…';
   else if (ctx.task.status === 'done' && state.tasks.every(t => t.status === 'done')) announceAllDone();
   else save.textContent = {new: '尚未填写', draft: '草稿已保存', done: '审核已完成'}[ctx.task.status];
