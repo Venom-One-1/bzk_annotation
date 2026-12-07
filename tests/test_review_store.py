@@ -1,5 +1,6 @@
 """Regression checks for the physician review store; no batch images or server required."""
 
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -11,11 +12,21 @@ from threading import Barrier
 
 from starlette.exceptions import HTTPException
 
-from review_app import init_db, read_review, validate_review, write_review
+from review_app import display_disease, init_db, read_review, validate_review, write_review
 
 
-def answer(choice=None, note=""):
-    return {"choice": choice, "note": note}
+def answer(choice=None, note="", doctor_note=""):
+    return {"choice": choice, "note": note, "doctor_note": doctor_note}
+
+
+class DiseaseDisplayTests(unittest.TestCase):
+    def test_current_batch_keeps_qualifiers_and_existing_prefix(self):
+        cases = {"CNV": "PM-CNV", "无CNV": "无PM-CNV", "CNV：不确定": "PM-CNV：不确定",
+                 "无PM-CNV": "无PM-CNV", "PM-CNV": "PM-CNV", "DR": "DR"}
+        for label, expected in cases.items():
+            with self.subTest(label=label):
+                self.assertEqual(display_disease("BZK260824", label), expected)
+                self.assertEqual(display_disease("another-batch", label), label)
 
 
 class ReviewStoreTests(unittest.TestCase):
@@ -77,6 +88,48 @@ class ReviewStoreTests(unittest.TestCase):
         self.assertEqual(self.load(), ("done", 3, complete))
         self.save({"OD": answer("negative"), "OS": answer("other", "黄斑前膜")}, 3)
         self.assertEqual(self.load()[:2], ("draft", 4))
+
+    def test_doctor_notes_are_independent_of_choice_and_other_explanation(self):
+        original = deepcopy(self.task["eyes"])
+        draft = {"OD": answer(doctor_note="右眼备注"), "OS": answer(doctor_note="左眼备注")}
+        self.save(draft, 0)
+        self.assertEqual(self.load(), ("draft", 1, draft))
+        self.assert_rejected(draft, 1, True, 422)
+
+        draft["OD"]["choice"] = "other"
+        draft["OS"]["choice"] = "negative"
+        self.assert_rejected(draft, 1, True, 422)
+        draft["OD"]["note"] = "未见异常"
+        self.save(draft, 1, True)
+        self.assertEqual(self.load(), ("done", 2, draft))
+        draft["OD"] = answer("positive", doctor_note="右眼备注")
+        self.save(draft, 2)
+        self.assertEqual(self.load(), ("draft", 3, draft))
+        self.assertEqual(self.task["eyes"], original)
+        self.assert_rejected({**draft, "OD": answer("positive", doctor_note=None)}, 3, False, 422)
+        self.save(self.empty, 3)
+        self.assertEqual(self.load(), ("new", 4, self.empty))
+
+    def test_legacy_rows_and_clients_preserve_existing_doctor_notes(self):
+        legacy = {"OD": {"choice": "positive", "note": ""}, "OS": {"choice": "negative", "note": ""}}
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("INSERT INTO reviews(task_id, revision, status, answers) VALUES (?, ?, ?, ?)",
+                       (self.task["id"], 7, "done", json.dumps(legacy)))
+        original = {"OD": answer("positive"), "OS": answer("negative")}
+        self.assertEqual(self.load(), ("done", 7, original))
+        self.save(legacy, 7, True)
+        self.assertEqual(self.load(), ("done", 7, original))
+
+        original["OD"]["doctor_note"] = "留给右眼"
+        original["OS"]["doctor_note"] = "留给左眼"
+        self.save(original, 7, True)
+        legacy["OD"]["choice"] = "negative"
+        self.assert_rejected(legacy, 7, False, 409)
+        self.save(legacy, 8)
+        original["OD"]["choice"] = "negative"
+        self.assertEqual(self.load(), ("draft", 9, original))
+        self.save({**legacy, "OD": answer("negative", doctor_note="")}, 9, True)
+        self.assertEqual(self.load(), ("done", 10, {"OD": answer("negative"), "OS": original["OS"]}))
 
     def test_single_visible_eye_and_choice_validation(self):
         del self.task["eyes"]["OS"]

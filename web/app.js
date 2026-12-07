@@ -33,7 +33,11 @@ function makeSession(task) {
 
 // Stable field order also makes the sent snapshot independent of later edits.
 function packAnswers(answers) {
-  return JSON.stringify(answers, ['OD', 'OS', 'choice', 'note']);
+  const normalized = {};
+  for (const [eye, answer] of Object.entries(answers)) {
+    normalized[eye] = {doctor_note: '', ...answer};
+  }
+  return JSON.stringify(normalized, ['OD', 'OS', 'choice', 'note', 'doctor_note']);
 }
 
 function cacheKey(ctx) {
@@ -68,11 +72,16 @@ function restoreDraft(ctx) {
     if (eyes.length !== Object.keys(answers).length || !eyes.every(eye => {
       const a = answers[eye];
       return a && [null, 'positive', 'negative', 'other'].includes(a.choice) &&
-        typeof a.note === 'string' && (a.choice === 'other' || a.note === '');
+        typeof a.note === 'string' && (a.choice === 'other' || a.note === '') &&
+        (a.doctor_note === undefined || typeof a.doctor_note === 'string');
     }) || !Array.isArray(pending.sent) || !Number.isInteger(pending.revision)) {
       cacheDraft(ctx);
       return;
     }
+    // Drafts cached before doctor notes were introduced omit this field in all three snapshots.
+    pending.latest = packAnswers(answers);
+    pending.base = packAnswers(JSON.parse(pending.base));
+    pending.sent = pending.sent.map(snapshot => packAnswers(JSON.parse(snapshot)));
     const sameBase = pending.revision === task.revision && pending.status === task.status &&
       pending.base === ctx.confirmed;
     if (pending.latest === ctx.confirmed && !(sameBase && pending.sent.some(a => a !== ctx.confirmed))) {
@@ -83,7 +92,8 @@ function restoreDraft(ctx) {
       const choices = {positive: task.disease + '阳性', negative: task.disease + '阴性', other: '其他'};
       const local = eyes.map(eye => {
         const a = answers[eye];
-        return eyeNames[eye] + ' ' + (choices[a.choice] || '未填写') + (a.note ? '（' + a.note + '）' : '');
+        const result = (choices[a.choice] || '未填写') + (a.note ? '（' + a.note + '）' : '');
+        return eyeNames[eye] + ' ' + result + (a.doctor_note ? '，医生备注：' + a.doctor_note : '');
       });
       ctx.recovery = '已载入服务器上的新记录。请核对本页上次未保存的修改：' + local.join('，');
       return;
@@ -447,6 +457,14 @@ function buildEye(ctx, eye) {
   const noteRow = element.querySelector('.reference-note-row');
   noteRow.hidden = !details.note;
   element.querySelector('.reference-note').textContent = details.note || '';
+  const doctorNote = element.querySelector('.doctor-note');
+  doctorNote.value = answer.doctor_note || '';
+  element.querySelector('.doctor-note-entry').open = Boolean(doctorNote.value);
+  doctorNote.setAttribute('aria-label', eyeNames[eye] + '医生备注（选填）');
+  doctorNote.addEventListener('input', () => {
+    answer.doctor_note = doctorNote.value;
+    markEdited(ctx, 300);
+  });
   const choices = element.querySelector('.choices');
   const otherRow = element.querySelector('.other-row');
   const field = element.querySelector('.other-note');

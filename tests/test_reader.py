@@ -17,7 +17,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
-NOTICE = "以下初标和备注由魏奇杰提供，并非金标准，仅供医生参考。"
+NOTICE = "以下初步标注和备注由魏奇杰提供，并非金标准，仅供参考"
 
 
 class ReadingWorkstation(unittest.TestCase):
@@ -122,7 +122,80 @@ class ReadingWorkstation(unittest.TestCase):
                         expect(eye.locator(".reference-note-row")).to_be_hidden()
                     else:
                         expect(rendered).to_have_text(note)
+                    expect(eye.locator(".reference").get_by_text("初步标注", exact=True)).to_be_visible()
+                    for field in eye.locator(".reference-hint, .reference-fields dt:visible, .reference-fields dd:visible").all():
+                        expect(field).to_have_css("font-size", "16px")
+                        expect(field).to_have_css("line-height", "24px")
+                self.assertNotIn("QiJie 参考", self.page.locator("#eyes").inner_text())
                 self.assertNotIn("激光术后", self.page.locator("#eyes").inner_text())
+
+    def test_pm_cnv_display_across_source_spellings(self):
+        tasks = self.page.request.get(self.url + "/api/tasks").json()["tasks"]
+        sources = [task for task in tasks if task["id"].endswith((":CNV", ":PM-CNV"))]
+        self.assertEqual(len(sources), 41)
+        self.assertEqual({task["disease"] for task in sources}, {"PM-CNV"})
+        for patient, right, left in [
+            ("patient_305", "无PM-CNV", "PM-CNV"),
+            ("patient_233", "无PM-CNV", "PM-CNV"),
+            ("patient_282", "PM-CNV：不确定", "PM-CNV"),
+        ]:
+            with self.subTest(patient=patient):
+                self.visit(patient)
+                expect(self.page.locator("#target-disease")).to_have_text("PM-CNV")
+                for side, label in [("OD", right), ("OS", left)]:
+                    eye = self.eye(side)
+                    expect(eye.locator(".reference-label")).to_have_text(label)
+                    expect(eye.locator(".choice-label")).to_have_text(["PM-CNV阳性", "PM-CNV阴性", "其他"])
+
+    def test_optional_eye_notes_autosave_reload_and_review(self):
+        self.visit("patient_187")
+        od, os_eye = self.eye("OD"), self.eye("OS")
+        complete = self.page.locator("#complete-task")
+        save_state = self.page.locator("#save-state")
+        endpoint = self.url + "/api/tasks/BZK260824:patient_187:DR"
+        for eye, text in [(od, "复查时对照右眼"), (os_eye, "请比较左眼上次影像")]:
+            expect(eye.locator(".doctor-note")).to_be_hidden()
+            eye.get_by_text("备注（选填）", exact=True).click()
+            eye.locator(".doctor-note").fill(text)
+        expect(save_state).to_have_text("草稿已保存")
+        expect(complete).to_be_disabled()
+        persisted = self.page.request.get(endpoint).json()
+        self.assertEqual(persisted["status"], "draft")
+        self.assertEqual(persisted["answers"], {
+            "OD": {"choice": None, "note": "", "doctor_note": "复查时对照右眼"},
+            "OS": {"choice": None, "note": "", "doctor_note": "请比较左眼上次影像"},
+        })
+
+        self.page.reload()
+        expect(od.locator(".doctor-note")).to_have_value("复查时对照右眼")
+        expect(os_eye.locator(".doctor-note")).to_have_value("请比较左眼上次影像")
+        expect(os_eye.locator(".reference-note")).to_have_text("前膜")
+        od.get_by_text("DR阳性", exact=True).click()
+        os_eye.get_by_text("DR阴性", exact=True).click()
+        expect(complete).to_be_enabled()
+        od.get_by_text("其他", exact=True).click()
+        expect(od.locator(".doctor-note")).to_have_value("复查时对照右眼")
+        for explanation in ["", "　 "]:
+            od.locator(".other-note").fill(explanation)
+            expect(complete).to_be_disabled()
+            expect(save_state).to_have_text("草稿已保存")
+            draft = self.page.request.get(endpoint).json()
+            response = self.page.request.put(endpoint + "/review", data={
+                "complete": True, "answers": draft["answers"], "revision": draft["revision"],
+            })
+            self.assertEqual(response.status, 422)
+
+        od.locator(".other-note").fill("未见异常")
+        os_eye.locator(".doctor-note").fill("")
+        expect(complete).to_be_enabled()
+        complete.click()
+        expect(self.page.locator("#patient-id")).to_have_text("patient_188")
+        self.page.locator(".task-row[data-patient=patient_187]").click()
+        expect(self.page.locator("#task-status")).to_have_text("已标注")
+        expect(od.locator(".other-note")).to_have_value("未见异常")
+        expect(od.locator(".doctor-note")).to_have_value("复查时对照右眼")
+        self.assertEqual(self.page.request.get(endpoint).json()["answers"]["OS"]["doctor_note"], "")
+        expect(os_eye.locator(".reference-note")).to_have_text("前膜")
 
     def test_03_candidate_switch_and_zoom(self):
         self.visit("patient_175")
@@ -254,6 +327,8 @@ class ReadingWorkstation(unittest.TestCase):
         self.page.wait_for_function("window.heldWrites === 1")
         self.page.on("dialog", lambda dialog: dialog.accept())
 
+        od.locator(".doctor-note-entry summary").click()
+        od.locator(".doctor-note").fill("右眼补记")
         # Enter the last characters and reload in the same event-loop turn,
         # before the text debounce can fire and while an older write is pending.
         with self.page.expect_navigation(wait_until="domcontentloaded"):
@@ -265,14 +340,16 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#patient-id")).to_have_text("patient_199")
         expect(self.eye("OD").locator("input[value=other]")).to_be_checked()
         expect(self.eye("OD").locator(".other-note")).to_have_value("刷新前最后一笔")
+        expect(od.locator(".doctor-note")).to_be_visible()
+        expect(od.locator(".doctor-note")).to_have_value("右眼补记")
         expect(self.eye("OS").locator("input[value=negative]")).to_be_checked()
         expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
         task_id = self.page.locator(".task-row[aria-current=true]").get_attribute("data-task")
         detail_url = self.url + "/api/tasks/" + task_id
         persisted = self.page.request.get(detail_url).json()
         self.assertEqual(persisted["status"], "draft")
-        self.assertEqual(persisted["answers"]["OD"], {"choice": "other", "note": "刷新前最后一笔"})
-        self.assertEqual(persisted["answers"]["OS"], {"choice": "negative", "note": ""})
+        self.assertEqual(persisted["answers"]["OD"], {"choice": "other", "note": "刷新前最后一笔", "doctor_note": "右眼补记"})
+        self.assertEqual(persisted["answers"]["OS"], {"choice": "negative", "note": "", "doctor_note": ""})
 
         note.fill("切换前补记")
         self.page.locator(".task-row[data-patient=patient_200]").click()
@@ -299,7 +376,7 @@ class ReadingWorkstation(unittest.TestCase):
         self.seed_review(tasks[1], complete=True)
         self.visit(tasks[-1]["patient_id"])
         for side in ("OD", "OS"):
-            self.eye(side).get_by_text("CNV阴性", exact=True).click()
+            self.eye(side).get_by_text("PM-CNV阴性", exact=True).click()
         expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
         endpoint = "**/api/tasks/*/review"
         # Simulate a failed completion and verify that the saved draft can be retried.
@@ -340,7 +417,7 @@ class ReadingWorkstation(unittest.TestCase):
         self.eye("OD").get_by_text("DR阳性", exact=True).click()
         expect(self.page.locator("#save-state")).to_contain_text("保存失败")
         self.page.unroute("**/api/tasks/*/review")
-        remote = {"OD": {"choice": "negative", "note": ""}}
+        remote = {"OD": {"choice": "negative", "note": "", "doctor_note": "另一窗口的备注"}}
         result = self.page.request.put(endpoint + "/review", data={
             "answers": remote, "revision": 0, "complete": True,
         })
@@ -352,13 +429,45 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#save-state")).to_contain_text("阳性")
         self.assertEqual(self.page.request.get(endpoint).json()["answers"], remote)
 
+    def test_pre_upgrade_tab_recovers_draft_without_erasing_newer_note(self):
+        self.visit("patient_260")
+        task_id = "BZK260824:patient_260:DR"
+        endpoint = self.url + "/api/tasks/" + task_id
+        cache_key = "bzk-review:draft:" + task_id
+
+        def set_legacy_cache(revision, status, old_choice, choice):
+            self.page.evaluate("""([key, revision, status, oldChoice, choice]) => {
+                const pack = choice => JSON.stringify({OD: {choice, note: ''}});
+                sessionStorage.setItem(key, JSON.stringify({
+                    revision, status, base: pack(oldChoice), sent: [pack(choice)], latest: pack(choice)
+                }));
+            }""", [cache_key, revision, status, old_choice, choice])
+
+        set_legacy_cache(0, "new", None, "positive")
+        self.page.reload()
+        expect(self.eye("OD").locator("input[value=positive]")).to_be_checked()
+        expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
+        draft = self.page.request.get(endpoint).json()
+        self.assertEqual(draft["answers"]["OD"]["doctor_note"], "")
+
+        set_legacy_cache(draft["revision"], "draft", "positive", "negative")
+        remote = {"OD": {"choice": "negative", "note": "", "doctor_note": "另一窗口的备注"}}
+        response = self.page.request.put(endpoint + "/review", data={
+            "answers": remote, "revision": draft["revision"], "complete": False,
+        })
+        self.assertTrue(response.ok)
+        self.page.reload()
+        expect(self.eye("OD").locator(".doctor-note")).to_have_value("另一窗口的备注")
+        expect(self.page.locator("#save-state")).to_contain_text("核对")
+        self.assertEqual(self.page.request.get(endpoint).json()["answers"], remote)
+
     def test_stage3_finish_remaining_draft(self):
         tasks = self.page.request.get(self.url + "/api/tasks").json()["tasks"]
         for task in tasks[:-1]:
             self.seed_review(task, complete=(task != tasks[0]))
         self.visit(tasks[-1]["patient_id"])
         for side in ("OD", "OS"):
-            self.eye(side).get_by_text("CNV阴性", exact=True).click()
+            self.eye(side).get_by_text("PM-CNV阴性", exact=True).click()
         self.page.locator("#complete-task").click()
         expect(self.page.locator("#patient-id")).to_have_text(tasks[0]["patient_id"])
         expect(self.page.locator("#task-status")).to_have_text("标注中")

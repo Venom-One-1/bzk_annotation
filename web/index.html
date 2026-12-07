@@ -70,20 +70,25 @@
       <header class="eye-heading">
         <span class="eye-mark" aria-hidden="true"></span><h2 class="eye-title"></h2><span class="eye-code" hidden></span>
       </header>
-      <section class="reference" aria-label="QiJie 只读参考">
-        <div class="reference-title"><strong>QiJie 参考</strong><span class="read-only">只读</span></div>
-        <p class="reference-hint">以下初标和备注由魏奇杰提供，并非金标准，仅供医生参考。</p>
+      <section class="reference" aria-label="魏奇杰的初步标注与备注（只读）">
+        <p class="reference-hint">以下初步标注和备注由魏奇杰提供，并非金标准，仅供参考</p>
         <dl class="reference-fields">
-          <div><dt>初标</dt><dd class="reference-label"></dd></div>
+          <div><dt>初步标注</dt><dd class="reference-label"></dd></div>
           <div class="reference-note-row"><dt>备注</dt><dd class="reference-note"></dd></div>
         </dl>
       </section>
       <fieldset class="assessment">
         <legend>医生标注</legend>
-        <div class="choices">
-          <label><input type="radio" value="positive"><span class="choice-label">阳性</span></label>
-          <label><input type="radio" value="negative"><span class="choice-label">阴性</span></label>
-          <label><input type="radio" value="other"><span class="choice-label">其他</span></label>
+        <div class="assessment-options">
+          <div class="choices">
+            <label><input type="radio" value="positive"><span class="choice-label">阳性</span></label>
+            <label><input type="radio" value="negative"><span class="choice-label">阴性</span></label>
+            <label><input type="radio" value="other"><span class="choice-label">其他</span></label>
+          </div>
+          <details class="doctor-note-entry">
+            <summary>备注（选填）</summary>
+            <textarea class="doctor-note" rows="2" aria-label="医生备注（选填）"></textarea>
+          </details>
         </div>
         <label class="other-row" hidden><span>其他说明 <b>必填</b></span><textarea class="other-note" rows="2" placeholder="填写未见异常或具体病种"></textarea></label>
       </fieldset>

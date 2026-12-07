@@ -33,6 +33,12 @@ def reference_note(note):
     return re.sub(r"\s*" + NOTE_SEPARATORS + r"?\s*激光术后", "", note).strip()
 
 
+def display_disease(batch, text):
+    if batch == "BZK260824":
+        return re.sub(r"(?<![A-Za-z0-9_-])CNV(?![A-Za-z0-9_-])", "PM-CNV", text)
+    return text
+
+
 def read_catalog(directory):
     manifest = json.loads((directory / "tasks.json").read_bytes())
     image_bytes = (directory / "eye_images.json").read_bytes()
@@ -67,10 +73,15 @@ def read_catalog(directory):
                 for name in SLOT_MODALITIES
             }
             if row["visible"]:
-                eyes[eye] = {"label": reference["qijie_label"], "note": reference_note(reference["qijie_note"]), **slots}
+                eyes[eye] = {
+                    "label": display_disease(manifest["batch"], reference["qijie_label"]),
+                    "note": reference_note(reference["qijie_note"]),
+                    **slots,
+                }
         if not eyes:
             raise ValueError(f"任务没有可展示眼 {task_id}")
-        catalog[task_id] = {"id": task_id, "number": number, "patient_id": patient, "disease": task["target_disease"], "eyes": eyes}
+        catalog[task_id] = {"id": task_id, "number": number, "patient_id": patient,
+                            "disease": display_disease(manifest["batch"], task["target_disease"]), "eyes": eyes}
     if rows:
         raise ValueError("逐眼影像清单存在没有对应任务的眼记录")
     return catalog, files
@@ -122,7 +133,7 @@ def init_db(path):
 
 
 def empty_answers(task):
-    return {eye: {"choice": None, "note": ""} for eye in task["eyes"]}
+    return {eye: {"choice": None, "note": "", "doctor_note": ""} for eye in task["eyes"]}
 
 
 def task_by_id(request):
@@ -146,7 +157,10 @@ def read_review(db, task):
     row = db.execute("SELECT status, revision, answers FROM reviews WHERE task_id=?", (task["id"],)).fetchone()
     if row is None:
         return "new", 0, empty_answers(task)
-    return row[0], row[1], json.loads(row[2])
+    answers = json.loads(row[2])
+    for answer in answers.values():
+        answer.setdefault("doctor_note", "")
+    return row[0], row[1], answers
 
 
 def task_detail(request):
@@ -166,8 +180,10 @@ def validate_review(body, task):
     if not isinstance(answers, dict) or set(answers) != set(task["eyes"]):
         raise HTTPException(422, "请为且仅为当前展示眼提交记录")
     for eye, answer in answers.items():
-        if not isinstance(answer, dict) or set(answer) != {"choice", "note"}:
+        if not isinstance(answer, dict) or set(answer) not in ({"choice", "note"}, {"choice", "note", "doctor_note"}):
             raise HTTPException(422, f"{eye} 的标注格式不正确")
+        if not isinstance(answer.get("doctor_note", ""), str):
+            raise HTTPException(422, f"{eye} 的医生备注必须是文本")
         choice, note = answer["choice"], answer["note"]
         if choice not in (None, "positive", "negative", "other") or not isinstance(note, str):
             raise HTTPException(422, f"{eye} 的选择或说明无效")
@@ -183,12 +199,16 @@ def write_review(path, task, body):
         status, revision, old_answers = read_review(db, task)
         if revision != body["revision"]:
             raise HTTPException(409, "标注已在其他页面更新，请重新载入任务")
-        answers = body["answers"]
+        # Older clients omit doctor_note. Preserve it under the same revision lock.
+        answers = {
+            eye: {"doctor_note": old_answers[eye]["doctor_note"], **answer}
+            for eye, answer in body["answers"].items()
+        }
         if body["complete"]:
             next_status = "done"
         elif answers == old_answers:
             next_status = status
-        elif any(a["choice"] is not None for a in answers.values()):
+        elif any(a["choice"] is not None or a["doctor_note"].strip() for a in answers.values()):
             next_status = "draft"
         else:
             next_status = "new"
