@@ -151,6 +151,67 @@ class ReadingWorkstation(unittest.TestCase):
                     expect(eye.locator(".reference-label")).to_have_text(label)
                     expect(eye.locator(".choice-label")).to_have_text(["PM-CNV阳性", "PM-CNV阴性", "其他"])
 
+    def test_choice_buttons_fit_and_select_at_all_widths(self):
+        self.visit("patient_175")
+        for width, height in ((2560, 1231), (1440, 960), (780, 960), (390, 844)):
+            self.page.set_viewport_size({"width": width, "height": height})
+            for side in ("OD", "OS"):
+                with self.subTest(width=width, side=side):
+                    eye = self.eye(side)
+                    choices = eye.locator(".choices label")
+                    expect(choices).to_have_text(["DR阳性", "DR阴性", "其他"])
+                    card = eye.bounding_box()
+                    title = eye.locator("legend").bounding_box()
+                    note = eye.locator(".doctor-note").bounding_box()
+                    for choice in choices.all():
+                        # Check before clicking: browser auto-scroll can hide clipping.
+                        box = choice.locator(".choice-label").bounding_box()
+                        self.assertGreaterEqual(box["x"], max(0, card["x"]) - 1)
+                        self.assertLessEqual(box["x"] + box["width"], min(width, card["x"] + card["width"]) + 1)
+                        self.assertGreaterEqual(box["y"], title["y"] + title["height"] - 1)
+                        self.assertLessEqual(box["y"] + box["height"], note["y"] + 1)
+
+                    for choice in choices.all():
+                        choice.locator(".choice-label").click()
+                        expect(choice.locator("input")).to_be_checked()
+                    expect(eye.locator(".doctor-note")).to_be_visible()
+                    expect(eye.locator(".other-note")).to_be_visible()
+
+    def test_always_visible_notes_for_bilateral_and_single_eye_tasks(self):
+        for patient, sides in [("patient_175", ["OD", "OS"]), ("patient_260", ["OD"])]:
+            with self.subTest(patient=patient):
+                self.visit(patient)
+                expect(self.page.locator(".eye-card")).to_have_count(len(sides))
+                expect(self.page.locator(".doctor-note")).to_have_count(len(sides))
+                for side in sides:
+                    eye = self.eye(side)
+                    note = eye.locator(".doctor-note")
+                    expect(note).to_be_visible()
+                    expect(note).to_be_editable()
+                    expect(note).to_have_value("")
+                    choices = eye.locator(".choices").bounding_box()
+                    self.assertGreaterEqual(note.bounding_box()["y"], choices["y"] + choices["height"] - 1)
+                    note.fill(f"{patient} {side} 复查备注")
+
+                expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
+                self.page.reload()
+                expect(self.page.locator("#patient-id")).to_have_text(patient)
+                for side in sides:
+                    note = self.eye(side).locator(".doctor-note")
+                    expect(note).to_be_visible()
+                    expect(note).to_have_value(f"{patient} {side} 复查备注")
+
+                od = self.eye("OD")
+                if "OS" in sides:
+                    self.eye("OS").locator("label:has(input[value=positive])").click()
+                od.locator("label:has(input[value=other])").click()
+                expect(od.locator(".other-note")).to_be_visible()
+                expect(od.locator(".doctor-note")).to_have_value(f"{patient} OD 复查备注")
+                complete = self.page.locator("#complete-task")
+                expect(complete).to_be_disabled()
+                od.locator(".other-note").fill("未见异常")
+                expect(complete).to_be_enabled()
+
     def test_optional_eye_notes_autosave_reload_and_review(self):
         self.visit("patient_187")
         od, os_eye = self.eye("OD"), self.eye("OS")
@@ -158,8 +219,7 @@ class ReadingWorkstation(unittest.TestCase):
         save_state = self.page.locator("#save-state")
         endpoint = self.url + "/api/tasks/BZK260824:patient_187:DR"
         for eye, text in [(od, "复查时对照右眼"), (os_eye, "请比较左眼上次影像")]:
-            expect(eye.locator(".doctor-note")).to_be_hidden()
-            eye.get_by_text("备注（选填）", exact=True).click()
+            expect(eye.locator(".doctor-note")).to_be_visible()
             eye.locator(".doctor-note").fill(text)
         expect(save_state).to_have_text("草稿已保存")
         expect(complete).to_be_disabled()
@@ -408,7 +468,6 @@ class ReadingWorkstation(unittest.TestCase):
         self.page.wait_for_function("window.heldWrites === 1")
         self.page.on("dialog", lambda dialog: dialog.accept())
 
-        od.locator(".doctor-note-entry summary").click()
         od.locator(".doctor-note").fill("右眼补记")
         # Enter the last characters and reload in the same event-loop turn,
         # before the text debounce can fire and while an older write is pending.
@@ -610,7 +669,6 @@ class ReadingWorkstation(unittest.TestCase):
                     if explanation:
                         eye.locator(".other-note").fill(explanation)
                     if doctor_note:
-                        eye.locator(".doctor-note-entry summary").click()
                         eye.locator(".doctor-note").fill(doctor_note)
                 if status == "已标注":
                     self.page.locator("#complete-task").click()
@@ -708,15 +766,16 @@ class ReadingWorkstation(unittest.TestCase):
     def test_stage4_readonly_review_preserves_filters_and_local_draft(self):
         self.visit("patient_260")
         eye = self.eye("OD")
+        expect(self.page.locator("#research-link")).to_have_text("标注结果")
         eye.locator("label:has(input[value=other])").click()
         eye.locator(".other-note").fill("未见异常")
-        eye.locator(".doctor-note-entry summary").click()
         # Navigate in the same event-loop turn as the last input to exercise the debounce window.
         eye.locator(".doctor-note").evaluate("""field => {
             field.value = '服务器已保存';
             field.dispatchEvent(new Event('input', {bubbles: true}));
             document.querySelector('#research-link').click();
         }""")
+        expect(self.page.get_by_role("heading", level=1)).to_have_text("标注结果")
         expect(self.page.locator("#result-count")).to_contain_text("276")
         task_id = "BZK260824:patient_260:DR"
         endpoint = self.url + "/api/tasks/" + task_id
@@ -819,7 +878,6 @@ class ReadingWorkstation(unittest.TestCase):
         self.visit("patient_187")
         select.select_option(label="已标注")
         expect(self.page.locator(".task-row")).to_have_count(2)
-        self.eye("OD").locator(".doctor-note-entry summary").click()
         columns, rows = self.download_workbook(lambda: edit_then_export("导出前补记"))
         self.assertEqual(set(rows), {("patient_260", "OD"), ("patient_260", "OS")})
         expect(self.page.locator("#patient-id")).to_have_text("patient_187")
@@ -829,7 +887,6 @@ class ReadingWorkstation(unittest.TestCase):
 
         self.page.locator(".task-row[data-patient=patient_260]").click()
         expect(self.page.locator("#patient-id")).to_have_text("patient_260")
-        self.eye("OD").locator(".doctor-note-entry summary").click()
         attempted_exports, downloads = [], []
         self.page.on("request", lambda r: attempted_exports.append(r.url) if "/export.xlsx" in r.url else None)
         self.page.on("download", lambda d: downloads.append(d.suggested_filename))

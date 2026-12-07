@@ -269,22 +269,20 @@ def preview_image(request):
     return serve_image(request, preview=True)
 
 
-def reader_page(request, filename):
-    path = PROJECT / "web" / filename
+def index(request):
+    path = PROJECT / "web" / "index.html"
     doctor = request.scope.get("campus_doctor")
     if doctor is None:
         return FileResponse(path)
-    logout = (f'<form id="campus-logout" data-doctor="{escape(doctor, quote=True)}" '
-              'action="/logout" method="post"><button type="submit">退出登录</button></form>')
-    return HTMLResponse(path.read_text(encoding="utf-8").replace("<!-- campus-logout -->", logout))
-
-
-def index(request):
-    return reader_page(request, "index.html")
+    # The browser namespaces pending drafts by the authenticated reader.
+    page = path.read_text(encoding="utf-8").replace(
+        'data-doctor=""', f'data-doctor="{escape(doctor, quote=True)}"', 1
+    )
+    return HTMLResponse(page)
 
 
 def research_page(request):
-    return reader_page(request, "research.html")
+    return FileResponse(PROJECT / "web" / "research.html")
 
 
 async def error_json(request, exc):

@@ -43,8 +43,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focu
 .brand-mark i, .eye-mark::after { position: absolute; border-radius: 50%; background: currentColor; width: 5px; height: 5px; }
 .dataset { gap: 10px; color: #c8dad6; font-size: 12px; }
 .dataset strong { font: 600 12px var(--mono); color: #f4fcf9; border-left: 1px solid #597673; padding-left: 10px; }
-#research-link, #campus-logout button { margin-left: 5px; padding: 4px 9px; border: 1px solid #749792; border-radius: 5px; color: #f4fcf9; font-size: 13px; text-decoration: none; background: transparent; cursor: pointer; }
-#campus-logout button:hover, #campus-logout button:focus-visible, #research-link:hover, #research-link:focus-visible { background: #285752; }
+#research-link { margin-left: 5px; padding: 4px 9px; border: 1px solid #749792; border-radius: 5px; color: #f4fcf9; font-size: 13px; text-decoration: none; background: transparent; cursor: pointer; }
+#research-link:hover, #research-link:focus-visible { background: #285752; }
 .review-mode .sidebar, .review-mode .task-actions { display: none; }
 .review-mode .workbench { display: block; }
 .review-mode .reading-room { height: 100%; max-width: 1700px; margin: auto; }
@@ -155,8 +155,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focu
 .reference-fields dd { min-width: 0; font-weight: 550; white-space: pre-wrap; }
 .assessment { position: relative; min-width: 0; padding: 7px 13px 9px; border: 0; border-bottom: 1px solid var(--line); }
 .assessment legend { float: left; width: 100%; padding: 0 0 5px; font-size: 12px; font-weight: 650; }
-.assessment-options { clear: both; display: flex; gap: 7px 11px; align-items: flex-start; flex-wrap: wrap; }
-.choices { display: flex; gap: 6px; flex-wrap: wrap; }
+.choices { clear: both; display: flex; gap: 6px; flex-wrap: wrap; }
 .choices label { position: relative; display: inline-flex; cursor: pointer; }
 .choices input { position: absolute; overflow: hidden; width: 1px; height: 1px; margin: 0; opacity: 0; }
 .choice-label {
@@ -169,12 +168,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focu
 .choices input:checked + .choice-label::before { border: 3px solid #26806a; background: #fff; }
 .choices input:focus-visible + .choice-label { outline: 2px solid #288d81; outline-offset: 2px; }
 .choices input:disabled + .choice-label { cursor: default; }
-.other-row { display: block; margin-top: 6px; color: var(--secondary); font-size: 12px; }
+.doctor-note-entry, .other-row { display: block; margin-top: 6px; color: var(--secondary); font-size: 12px; }
 .other-row b { margin-left: 3px; color: #835520; font-weight: 500; }
-.doctor-note-entry { min-width: 0; font-size: 13px; }
-.doctor-note-entry[open] { flex-basis: 100%; }
-.doctor-note-entry summary { width: fit-content; padding: 5px 3px; color: var(--teal); line-height: 19px; cursor: pointer; }
-.doctor-note-entry summary:hover { text-decoration: underline; }
 .other-note, .doctor-note { display: block; width: 100%; min-height: 36px; margin-top: 3px; padding: 5px 8px; resize: vertical; border: 1px solid #bccdc4; border-radius: 4px; color: var(--ink); background: #fff; }
 
 .image-slots { min-width: 0; background: #fff; }

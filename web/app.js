@@ -45,7 +45,7 @@ function packAnswers(answers) {
 }
 
 function cacheKey(ctx) {
-  const doctor = byId('campus-logout')?.dataset.doctor;
+  const doctor = document.body.dataset.doctor;
   return (doctor ? 'bzk-review:' + doctor + ':draft:' : 'bzk-review:draft:') + ctx.task.id;
 }
 
@@ -482,7 +482,6 @@ function buildEye(ctx, eye, readOnly) {
 function bindAssessment(ctx, eye, element, answer, labels) {
   const doctorNote = element.querySelector('.doctor-note');
   doctorNote.value = answer.doctor_note || '';
-  element.querySelector('.doctor-note-entry').open = Boolean(doctorNote.value);
   doctorNote.setAttribute('aria-label', eyeNames[eye] + '医生备注（选填）');
   doctorNote.addEventListener('input', () => {
     answer.doctor_note = doctorNote.value;
@@ -737,7 +736,7 @@ async function showResearchTask(params) {
     if (params.get(name)) results.searchParams.set(name, params.get(name));
   }
   link.href = results.href;
-  link.textContent = '返回研究结果';
+  link.textContent = '返回标注结果';
   try {
     const id = params.get('task');
     if (!id) throw new Error('缺少任务编号');
@@ -753,7 +752,7 @@ async function showResearchTask(params) {
     byId('task-detail').hidden = false;
     byId('detail-empty').hidden = true;
   } catch (error) {
-    byId('detail-empty').textContent = '无法载入此任务，请返回研究结果重新打开。';
+    byId('detail-empty').textContent = '无法载入此任务，请返回标注结果重新打开。';
   }
 }
 
@@ -761,17 +760,6 @@ async function start() {
   setupViewer();
   const params = new URLSearchParams(location.search);
   if (params.get('mode') === 'research') return showResearchTask(params);
-  const logout = byId('campus-logout');
-  logout?.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (state.busy) return;
-    setBusy(true);
-    try {
-      if (!state.active || await saveDraft(state.active)) logout.submit();
-    } finally {
-      setBusy(false);
-    }
-  });
   byId('export-reviewed').addEventListener('click', exportReviewed);
   byId('research-link').addEventListener('click', openResearch);
   byId('prev-task').addEventListener('click', () => navigate('previous'));
