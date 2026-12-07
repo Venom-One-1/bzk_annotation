@@ -1,0 +1,16 @@
+[Unit]
+Description=Campus HTTPS physician reader for BZK260824
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Projects/bzk_annotation
+Environment=BZK_CAMPUS_ACCOUNTS=%h/.config/bzk-reader/accounts.json
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/data4/lhy/dataset/BeiZiKeData/BZK260824/4_ManualLabel/FrameWorkCode/.venv/bin/python -m uvicorn campus_app:app --host 10.77.110.126 --port 10089 --workers 1 --no-proxy-headers --no-access-log --ssl-keyfile %h/.config/bzk-reader/tls/server.key --ssl-certfile %h/.config/bzk-reader/tls/server.pem
+Restart=always
+RestartSec=8s
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

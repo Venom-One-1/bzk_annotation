@@ -45,7 +45,8 @@ function packAnswers(answers) {
 }
 
 function cacheKey(ctx) {
-  return 'bzk-review:draft:' + ctx.task.id;
+  const doctor = byId('campus-logout')?.dataset.doctor;
+  return (doctor ? 'bzk-review:' + doctor + ':draft:' : 'bzk-review:draft:') + ctx.task.id;
 }
 
 function cacheDraft(ctx) {
@@ -145,6 +146,10 @@ function applyServerReview(ctx, result) {
 }
 
 function reportWriteError(ctx, error) {
+  if (error.status === 401) {
+    ctx.error = '登录已过期。请在新标签页打开个人阅片链接或重新登录，再回本页重试保存。';
+    return;
+  }
   ctx.conflict = error.status === 409;
   ctx.error = ctx.conflict
     ? '此任务已在其他窗口更新。请记下本页修改，刷新后核对。'
@@ -698,6 +703,17 @@ async function start() {
   setupViewer();
   const params = new URLSearchParams(location.search);
   if (params.get('mode') === 'research') return showResearchTask(params);
+  const logout = byId('campus-logout');
+  logout?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (state.busy) return;
+    setBusy(true);
+    try {
+      if (!state.active || await saveDraft(state.active)) logout.submit();
+    } finally {
+      setBusy(false);
+    }
+  });
   byId('export-reviewed').addEventListener('click', exportReviewed);
   byId('research-link').addEventListener('click', openResearch);
   byId('prev-task').addEventListener('click', () => navigate('previous'));

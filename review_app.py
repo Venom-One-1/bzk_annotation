@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+from html import escape
 import json
 import os
 import re
@@ -14,7 +15,7 @@ from PIL import Image
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
-from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -268,12 +269,22 @@ def preview_image(request):
     return serve_image(request, preview=True)
 
 
+def reader_page(request, filename):
+    path = PROJECT / "web" / filename
+    doctor = request.scope.get("campus_doctor")
+    if doctor is None:
+        return FileResponse(path)
+    logout = (f'<form id="campus-logout" data-doctor="{escape(doctor, quote=True)}" '
+              'action="/logout" method="post"><button type="submit">退出登录</button></form>')
+    return HTMLResponse(path.read_text(encoding="utf-8").replace("<!-- campus-logout -->", logout))
+
+
 def index(request):
-    return FileResponse(PROJECT / "web" / "index.html")
+    return reader_page(request, "index.html")
 
 
 def research_page(request):
-    return FileResponse(PROJECT / "web" / "research.html")
+    return reader_page(request, "research.html")
 
 
 async def error_json(request, exc):
