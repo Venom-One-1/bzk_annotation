@@ -223,8 +223,10 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focu
 .viewer-controls #zoom-out, .viewer-controls #zoom-in { font-size: 17px; line-height: 1; }
 #zoom-level { min-width: 38px; text-align: center; font: 12px var(--mono); }
 #viewer-close { margin-left: 5px; }
-.viewer-stage { flex: 1; min-height: 0; min-width: 0; position: relative; overflow: auto; }
-#viewer-image { display: block; margin: auto; object-fit: contain; }
+.viewer-stage { flex: 1; min-height: 0; min-width: 0; position: relative; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; }
+#viewer-image { display: block; margin: auto; object-fit: contain; user-select: none; }
+.viewer-stage.can-pan #viewer-image { cursor: grab; }
+.viewer-stage.is-panning #viewer-image { cursor: grabbing; }
 .viewer-error { padding: 15px; text-align: center; color: #ead4bf; }
 
 @media (min-width: 1550px) {

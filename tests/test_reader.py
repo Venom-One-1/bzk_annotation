@@ -201,6 +201,83 @@ class ReadingWorkstation(unittest.TestCase):
         self.assertEqual(self.page.request.get(endpoint).json()["answers"]["OS"]["doctor_note"], "")
         expect(os_eye.locator(".reference-note")).to_have_text("前膜")
 
+    def test_viewer_mouse_gestures(self):
+        page = self.page
+        self.visit("patient_175")
+        for slot_name, source, point in [
+            ("top", "SLO", (3726, 1222)),  # Vessel bifurcation above and left of the optic disc.
+            ("bottom", "独立 OCT", (384, 261)),
+        ]:
+            with self.subTest(source=source):
+                if slot_name == "bottom":
+                    page.locator("#research-link").click()
+                    page.get_by_role("link", name="回看任务 1，patient_175", exact=True).first.click()
+                    expect(page.get_by_text("阅片回看", exact=True)).to_be_visible()
+                slot = self.slot("OD", slot_name)
+                expect(slot.locator(".source-name")).to_have_text(source)
+                slot.locator(".image-button").click()
+                dialog = page.locator("#viewer")
+                image = dialog.locator("#viewer-image")
+                stage = dialog.locator("#viewer-stage")
+                level = dialog.locator("#zoom-level")
+                expect(dialog).to_be_visible()
+                image.evaluate("img => img.decode()")
+                fit = level.inner_text()
+                dialog.locator("#zoom-in").click()
+                # Move both native scroll axes into their travel ranges.
+                stage.evaluate("s => s.scrollTo((s.scrollWidth-s.clientWidth)/2, (s.scrollHeight-s.clientHeight)/2)")
+                def position():
+                    return stage.evaluate("s => [s.scrollLeft, s.scrollTop]")
+                def landmark():
+                    return image.evaluate("""(img, [x, y]) => {
+                        const r = img.getBoundingClientRect();
+                        return [r.left + x * r.width / img.naturalWidth, r.top + y * r.height / img.naturalHeight];
+                    }""", point)
+                x, y = landmark()
+                page.mouse.move(x, y)
+                background = page.locator(".reading-room")
+                background_top = background.evaluate("el => el.scrollTop")
+                for delta in (-120, 120):
+                    old = int(level.inner_text().rstrip("%"))
+                    page.mouse.wheel(0, delta)
+                    expect(level).not_to_have_text(f"{old}%")
+                    new = int(level.inner_text().rstrip("%"))
+                    self.assertGreater((old - new) * delta, 0)
+                    lx, ly = landmark()
+                    self.assertAlmostEqual(lx, x, delta=2)
+                    self.assertAlmostEqual(ly, y, delta=2)
+                self.assertEqual(background.evaluate("el => el.scrollTop"), background_top)
+
+                left, top = position()
+                page.mouse.down()
+                page.mouse.move(x - 45, y - 33, steps=4)
+                page.mouse.up()
+                moved = position()
+                self.assertAlmostEqual(moved[0], left + 45, delta=1)
+                self.assertAlmostEqual(moved[1], top + 33, delta=1)
+                page.mouse.move(x + 30, y + 25)
+                self.assertEqual(position(), moved)
+
+                stage.evaluate("s => s.scrollTo(0, 0)")
+                page.mouse.down()
+                page.mouse.move(x + 70, y + 60)
+                page.mouse.up()
+                self.assertEqual(position(), [0, 0])
+                dialog.locator("#zoom-original").click()
+                expect(level).to_have_text("100%")
+                dialog.locator("#zoom-out").click()
+                expect(level).not_to_have_text("100%")
+                dialog.locator("#zoom-in").click()
+                expect(level).to_have_text("100%")
+                dialog.locator("#zoom-fit").click()
+                expect(level).to_have_text(fit)
+                if slot_name == "top":
+                    page.keyboard.press("Escape")
+                else:
+                    page.mouse.click(2, 2)  # Modal backdrop.
+                expect(dialog).to_be_hidden()
+                expect(page.locator("#patient-id")).to_have_text("patient_175")
+
     def test_03_candidate_switch_and_zoom(self):
         self.visit("patient_175")
         bottom = self.slot("OD", "bottom")

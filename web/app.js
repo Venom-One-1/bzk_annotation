@@ -562,6 +562,7 @@ function resizeViewer() {
   image.style.height = 'auto';
   image.style.maxWidth = 'none';
   image.style.maxHeight = 'none';
+  stage.classList.toggle('can-pan', image.offsetWidth > stage.clientWidth || image.offsetHeight > stage.clientHeight);
   byId('zoom-level').textContent = Math.round(fit * viewerZoom * 100) + '%';
   byId('zoom-out').disabled = viewerZoom <= 0.5;
   byId('zoom-in').disabled = viewerZoom >= viewerMaximum();
@@ -570,7 +571,8 @@ function resizeViewer() {
 function viewerFitScale() {
   const image = byId('viewer-image');
   const stage = byId('viewer-stage');
-  return Math.min(stage.clientWidth / image.naturalWidth, stage.clientHeight / image.naturalHeight, 1) || 1;
+  // Use the available space at fit even when the current zoom has scrollbars.
+  return Math.min(stage.offsetWidth / image.naturalWidth, stage.offsetHeight / image.naturalHeight, 1) || 1;
 }
 
 function viewerMaximum() {
@@ -600,8 +602,70 @@ function openViewer(url, title, fallbackUrl) {
   image.src = url;
 }
 
+function zoomViewerBy(factor, pointer) {
+  const image = byId('viewer-image');
+  if (!image.naturalWidth) return;
+  const next = Math.max(0.5, Math.min(viewerMaximum(), viewerZoom * factor));
+  if (next === viewerZoom) return;
+  const before = image.getBoundingClientRect();
+  viewerZoom = next;
+  resizeViewer();
+  if (pointer && before.width && before.height) {
+    // Use both rendered rectangles: the margins change when the image stops fitting.
+    const after = image.getBoundingClientRect();
+    const x = (pointer.clientX - before.left) / before.width;
+    const y = (pointer.clientY - before.top) / before.height;
+    byId('viewer-stage').scrollBy(after.left + x * after.width - pointer.clientX,
+                                  after.top + y * after.height - pointer.clientY);
+  }
+}
+
+function setupViewerGestures(dialog) {
+  const stage = byId('viewer-stage');
+  const image = byId('viewer-image');
+  stage.addEventListener('wheel', event => {
+    event.preventDefault();
+    const unit = event.deltaMode;
+    let delta = event.deltaY;
+    if (unit === WheelEvent.DOM_DELTA_LINE) delta *= 16;
+    if (unit === WheelEvent.DOM_DELTA_PAGE) delta *= stage.clientHeight;
+    zoomViewerBy(Math.exp(-delta * 0.002), event);
+  }, {passive: false});
+
+  let drag = null;
+  function stopDrag() {
+    if (!drag) return;
+    const id = drag.id;
+    drag = null;
+    stage.classList.remove('is-panning');
+    if (image.hasPointerCapture(id)) image.releasePointerCapture(id);
+  }
+  image.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || !stage.classList.contains('can-pan')) return;
+    event.preventDefault();
+    image.setPointerCapture(event.pointerId);
+    drag = {id: event.pointerId, x: event.clientX, y: event.clientY};
+    stage.classList.add('is-panning');
+  });
+  image.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    if (!(event.buttons & 1)) return stopDrag();
+    stage.scrollBy(drag.x - event.clientX, drag.y - event.clientY);
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+  });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    image.addEventListener(name, event => {
+      if (drag?.id === event.pointerId) stopDrag();
+    });
+  }
+  window.addEventListener('blur', stopDrag);
+  dialog.addEventListener('close', stopDrag);
+}
+
 function setupViewer() {
   const dialog = byId('viewer');
+  setupViewerGestures(dialog);
   const original = document.createElement('button');
   original.type = 'button';
   original.id = 'zoom-original';
@@ -613,14 +677,8 @@ function setupViewer() {
     resizeViewer();
   });
   byId('viewer-close').addEventListener('click', () => dialog.close());
-  byId('zoom-in').addEventListener('click', () => {
-    viewerZoom = Math.min(viewerMaximum(), viewerZoom * 2);
-    resizeViewer();
-  });
-  byId('zoom-out').addEventListener('click', () => {
-    viewerZoom = Math.max(0.5, viewerZoom / 2);
-    resizeViewer();
-  });
+  byId('zoom-in').addEventListener('click', () => zoomViewerBy(2));
+  byId('zoom-out').addEventListener('click', () => zoomViewerBy(0.5));
   byId('zoom-fit').addEventListener('click', () => {
     viewerZoom = 1;
     resizeViewer();
