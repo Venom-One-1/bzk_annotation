@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#123e40">
   <title>逐眼阅片 · 北自科</title>
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/download.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -30,6 +31,10 @@
           <div data-state="in_progress"><dt>标注中</dt><dd id="count-in-progress">—</dd></div>
           <div data-state="completed"><dt>已标注</dt><dd id="count-completed">—</dd></div>
         </dl>
+        <div class="queue-export">
+          <button type="button" id="export-reviewed" class="toolbar-button" aria-describedby="export-feedback" disabled>导出已审核结果</button>
+          <p id="export-feedback" role="status" aria-live="polite"></p>
+        </div>
       </div>
       <div class="queue-header" aria-hidden="true"><span>序号</span><span>患者编号</span><span>状态</span></div>
       <nav id="task-list" class="task-list" aria-label="患者标注任务"></nav>

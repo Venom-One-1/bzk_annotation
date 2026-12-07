@@ -345,6 +345,7 @@ function renderControls() {
   const ctx = state.active;
   const {previous, next} = neighbors();
   filterControl().disabled = state.busy;
+  byId('export-reviewed').disabled = state.busy || !state.tasks.length;
   byId('prev-task').disabled = state.busy || !previous;
   byId('next-task').disabled = state.busy || !next;
   byId('task-list').inert = state.busy;
@@ -528,6 +529,7 @@ function displayTask(ctx, readOnly) {
 
 function renderScreen() {
   const ctx = state.active;
+  byId('export-feedback').textContent = '';
   showError('');
   renderList();
   filterControl().value = filterValues[state.filter];
@@ -626,6 +628,29 @@ function setupViewer() {
   });
 }
 
+async function exportReviewed() {
+  if (state.busy) return;
+  const feedback = byId('export-feedback');
+  setBusy(true);
+  feedback.dataset.state = 'pending';
+  feedback.textContent = '正在导出…';
+  try {
+    if (state.active && !(await saveDraft(state.active))) {
+      feedback.dataset.state = 'error';
+      feedback.textContent = state.active.error;
+      return;
+    }
+    await downloadWorkbook('/api/research/export.xlsx?status=done', 'BZK260824_已审核结果.xlsx');
+    feedback.textContent = '已开始下载';
+    feedback.dataset.state = 'done';
+  } catch (error) {
+    feedback.dataset.state = 'error';
+    feedback.textContent = error.status ? error.message : '导出失败，请检查连接后重试。';
+  } finally {
+    setBusy(false);
+  }
+}
+
 async function openResearch(event) {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
@@ -673,6 +698,7 @@ async function start() {
   setupViewer();
   const params = new URLSearchParams(location.search);
   if (params.get('mode') === 'research') return showResearchTask(params);
+  byId('export-reviewed').addEventListener('click', exportReviewed);
   byId('research-link').addEventListener('click', openResearch);
   byId('prev-task').addEventListener('click', () => navigate('previous'));
   byId('next-task').addEventListener('click', () => navigate('next'));

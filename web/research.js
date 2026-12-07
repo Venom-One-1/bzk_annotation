@@ -156,29 +156,15 @@ async function downloadResults(event) {
   exportLink.setAttribute('aria-disabled', 'true');
   byId('research-error').hidden = true;
   try {
-    const response = await fetch(exportLink.href, {signal: request.signal, cache: 'no-store'});
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
-      if (pendingExport !== request) return;
-      if (response.status === 409) {
-        exportLink.removeAttribute('href');
-        exportLink.tabIndex = -1;
-        throw new Error('当前结果已更新。请刷新结果并核对后再导出。');
-      }
-      throw new Error(body.error || '导出失败，请重试。');
-    }
-    const file = await response.blob();
-    if (pendingExport !== request) return;
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(file);
-    link.download = 'BZK260824_逐眼结果.xlsx';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    await downloadWorkbook(exportLink.href, 'BZK260824_逐眼结果.xlsx', request.signal);
   } catch (error) {
     if (pendingExport !== request) return;
-    byId('error-message').textContent = error.message;
+    if (error.status === 409) {
+      exportLink.removeAttribute('href');
+      exportLink.tabIndex = -1;
+    }
+    byId('error-message').textContent = error.status === 409
+      ? '当前结果已更新。请刷新结果并核对后再导出。' : error.message;
     byId('retry-load').textContent = '刷新结果';
     byId('research-error').hidden = false;
   } finally {

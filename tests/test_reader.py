@@ -384,11 +384,12 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
         endpoint = "**/api/tasks/*/review"
         # Simulate a failed completion and verify that the saved draft can be retried.
-        self.page.route(endpoint, lambda route: route.fulfill(status=503, body=""), times=1)
+        self.page.route(endpoint, lambda route: route.fulfill(status=503, body=""))
         self.page.locator("#complete-task").click()
         expect(self.page.locator("#save-state")).to_contain_text("保存失败")
         expect(self.page.locator("#patient-id")).to_have_text(tasks[-1]["patient_id"])
         expect(self.page.locator("#task-status")).to_have_text("标注中")
+        self.page.unroute(endpoint)
         self.page.get_by_role("button", name="重试保存").click()
         expect(self.page.locator("#patient-id")).to_have_text(tasks[2]["patient_id"])
         expect(self.page.locator("#count-completed")).to_have_text("2")
@@ -480,9 +481,9 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#count-completed")).to_have_text(str(len(tasks)))
         expect(self.page.locator("#complete-task")).to_be_disabled()
 
-    def research_download(self):
+    def download_workbook(self, trigger):
         with self.page.expect_download() as pending:
-            self.page.locator("#export-results").click()
+            trigger()
         download = pending.value
         self.assertTrue(download.suggested_filename.endswith(".xlsx"))
         with tempfile.TemporaryDirectory() as directory:
@@ -501,7 +502,11 @@ class ReadingWorkstation(unittest.TestCase):
                 book.close()
         keys = [(row["本批患者编号"], row["眼别"]) for row in records]
         self.assertEqual(len(keys), len(set(keys)), "逐眼导出出现重复行")
-        return dict(zip(keys, records))
+        return columns, dict(zip(keys, records))
+
+    def research_download(self):
+        _, rows = self.download_workbook(self.page.locator("#export-results").click)
+        return rows
 
     def test_stage4_trials_filters_and_downloaded_workbook(self):
         # (choice, other explanation, doctor note) are deliberately distinct per eye.
@@ -685,6 +690,96 @@ class ReadingWorkstation(unittest.TestCase):
         self.assertEqual(writes, [])
         latest = self.page.request.get(endpoint).json()
         self.assertEqual((latest["revision"], latest["answers"]), (persisted["revision"], persisted["answers"]))
+
+
+    def test_reviewed_export_matches_research_under_all_four_queue_filters(self):
+        # Distinct populations exercise each queue filter; only two patients are completed.
+        for patient, complete in [("patient_187", True), ("patient_260", True), ("patient_245", False)]:
+            self.seed_review({"id": f"BZK260824:{patient}:DR"}, complete=complete)
+        self.page.goto(self.url + "/research?status=done")
+        expect(self.page.locator("#result-count")).to_contain_text("共 4 眼")
+        columns, reference = self.download_workbook(self.page.locator("#export-results").click)
+        self.assertEqual(set(reference), {(p, eye) for p in ("patient_187", "patient_260")
+                                          for eye in ("OD", "OS")})
+        hidden = reference["patient_260", "OS"]
+        self.assertEqual(hidden["审核参与情况"], "无影像、未参与审核")
+        self.assertFalse(hidden["医生结论"])
+        self.assertEqual({r["任务审核状态"] for r in reference.values()}, {"已标注"})
+
+        self.visit("patient_187")
+        select = self.page.locator("#status-filter")
+        export = self.page.locator("button#export-reviewed")
+        for label, queue_size, patient in [
+            ("全部状态", 138, "patient_187"), ("未标注", 135, "patient_175"),
+            ("标注中", 1, "patient_245"), ("已标注", 2, "patient_187"),
+        ]:
+            with self.subTest(queue=label):
+                select.select_option(label=label)
+                expect(self.page.locator(".task-row")).to_have_count(queue_size)
+                expect(self.page.locator("#patient-id")).to_have_text(patient)
+                original_url = self.page.url
+                exported_columns, rows = self.download_workbook(export.click)
+                self.assertEqual(exported_columns, columns)
+                self.assertEqual(list(rows.items()), list(reference.items()))
+                self.assertEqual(self.page.url, original_url)
+                expect(self.page.locator("#patient-id")).to_have_text(patient)
+                expect(select.locator("option:checked")).to_have_text(label)
+
+    def test_reviewed_export_flushes_edits_blocks_on_error_and_retries(self):
+        for patient in ("patient_187", "patient_260"):
+            self.seed_review({"id": f"BZK260824:{patient}:DR"}, complete=True)
+        export = self.page.locator("button#export-reviewed")
+        select = self.page.locator("#status-filter")
+
+        def edit_then_export(text):
+            # Fire both events in the same JS turn, before the 300 ms debounce.
+            self.eye("OD").locator(".doctor-note").evaluate("""(field, note) => {
+                field.value = note;
+                field.dispatchEvent(new Event('input', {bubbles: true}));
+                document.querySelector('#export-reviewed').click();
+            }""", text)
+
+        self.visit("patient_187")
+        select.select_option(label="已标注")
+        expect(self.page.locator(".task-row")).to_have_count(2)
+        self.eye("OD").locator(".doctor-note-entry summary").click()
+        columns, rows = self.download_workbook(lambda: edit_then_export("导出前补记"))
+        self.assertEqual(set(rows), {("patient_260", "OD"), ("patient_260", "OS")})
+        expect(self.page.locator("#patient-id")).to_have_text("patient_187")
+        expect(select.locator("option:checked")).to_have_text("已标注")
+        first = self.page.request.get(self.url + "/api/tasks/BZK260824:patient_187:DR").json()
+        self.assertEqual((first["status"], first["answers"]["OD"]["doctor_note"]), ("draft", "导出前补记"))
+
+        self.page.locator(".task-row[data-patient=patient_260]").click()
+        expect(self.page.locator("#patient-id")).to_have_text("patient_260")
+        self.eye("OD").locator(".doctor-note-entry summary").click()
+        attempted_exports, downloads = [], []
+        self.page.on("request", lambda r: attempted_exports.append(r.url) if "/export.xlsx" in r.url else None)
+        self.page.on("download", lambda d: downloads.append(d.suggested_filename))
+        failed = "**/api/tasks/*/review"
+        self.page.route(failed, lambda route: route.fulfill(status=503, body=""))
+        edit_then_export("重试后保存")
+        expect(self.page.locator("#save-state")).to_contain_text("保存失败")
+        expect(self.page.locator("#export-feedback")).to_contain_text("保存失败")
+        self.assertEqual((attempted_exports, downloads), ([], []))
+        endpoint = self.url + "/api/tasks/BZK260824:patient_260:DR"
+        self.assertEqual(self.page.request.get(endpoint).json()["status"], "done")
+        self.page.unroute(failed)
+        self.assertEqual(self.download_workbook(export.click), (columns, {}))
+        second = self.page.request.get(endpoint).json()
+        self.assertEqual((second["status"], second["answers"]["OD"]["doctor_note"]), ("draft", "重试后保存"))
+        expect(self.page.locator("#patient-id")).to_have_text("patient_260")
+        expect(select.locator("option:checked")).to_have_text("已标注")
+
+        # Open an actually empty queue (rather than the just-edited task pinned at right).
+        select.select_option(label="全部状态")
+        expect(self.page.locator(".task-row")).to_have_count(138)
+        select.select_option(label="已标注")
+        expect(self.page.locator("#detail-empty")).to_be_visible()
+        expect(self.page.locator(".task-row")).to_have_count(0)
+        self.assertEqual(self.download_workbook(export.click), (columns, {}))
+        expect(self.page.locator("#detail-empty")).to_be_visible()
+        expect(select.locator("option:checked")).to_have_text("已标注")
 
 
 if __name__ == "__main__":

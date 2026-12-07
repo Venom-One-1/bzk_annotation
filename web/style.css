@@ -68,6 +68,11 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focu
 .queue-statistics > div + div { padding-left: 11px; border-left: 1px solid var(--line); }
 .queue-statistics dt { display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 1.5; color: var(--secondary); }
 .queue-statistics dd { padding-top: 3px; font: 600 19px/1.1 var(--mono); letter-spacing: -.045em; }
+.queue-export { grid-column: 1 / -1; min-width: 0; margin-top: 12px; }
+#export-reviewed { width: 100%; }
+#export-feedback { color: var(--secondary); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+#export-feedback:not(:empty) { margin-top: 5px; }
+#export-feedback[data-state="error"] { color: #963e1b; }
 [data-state="unannotated"], [data-state="new"] { --state-dot: #82918e; --state-ink: #536664; --state-bg: #edf1ef; }
 [data-state="in_progress"], [data-state="draft"] { --state-dot: #bf8526; --state-ink: #855816; --state-bg: #fcf0d9; }
 [data-state="completed"], [data-state="done"] { --state-dot: #338971; --state-ink: #266b55; --state-bg: #def1e7; }
@@ -98,7 +103,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focu
 
 .reading-room { overflow: auto; min-width: 0; padding: 17px clamp(13px, 1.5vw, 28px) 22px; scrollbar-width: thin; }
 #task-detail { max-width: 1760px; margin-inline: auto; }
-.task-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
+.task-heading { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 15px; }
 .task-identity, .task-actions, .patient-line { min-width: 0; }
 .task-kicker { gap: 8px; min-height: 20px; color: var(--secondary); font-size: 12px; }
 .task-kicker b { font: 600 12px var(--mono); }
@@ -107,8 +112,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focu
 .patient-line h1 { font: 650 clamp(23px, 2vw, 31px)/1.15 var(--mono); letter-spacing: -.05em; }
 .disease-label { display: inline-flex; align-items: baseline; gap: 6px; padding-left: 13px; border-left: 1px solid #bccbc6; color: var(--secondary); font-size: 12px; }
 .disease-label strong { color: var(--ink); font-size: 15px; }
-.task-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.task-buttons { gap: 6px; }
+.task-actions { display: flex; align-items: center; gap: 5px 10px; flex: 1 1 265px; flex-wrap: wrap; max-width: 100%; }
+.task-buttons { gap: 6px; flex-wrap: wrap; }
 .toolbar-button, .primary-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap;
   min-height: 33px; padding: 5px 10px; border-radius: 5px; font-weight: 600; font-size: 12px;
@@ -122,11 +127,11 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focu
 .chevron { width: 6px; height: 6px; border-top: 1.6px solid; border-right: 1.6px solid; transform: rotate(45deg); }
 .chevron.prev { transform: rotate(225deg); }
 .tick { width: 11px; height: 6px; border-left: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(-45deg) translateY(-1px); }
-.save-state { color: var(--secondary); font-size: 11px; }
+.save-state { min-width: 0; max-width: 100%; color: var(--secondary); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 .save-state:empty { display: none; }
 .save-state[data-state="error"] { color: #963e1b; }
 .save-state button { margin-left: 4px; padding: 1px 6px; border: 1px solid #cda78e; border-radius: 3px; color: #794320; background: #fff8ef; font-size: 11px; }
-.app-error { border: 1px solid #d5a984; background: #fff4e8; color: #864319; padding: 9px 13px; border-radius: 5px; font-size: 13px; margin-bottom: 12px; }
+.app-error { border: 1px solid #d5a984; background: #fff4e8; color: #864319; padding: 9px 13px; border-radius: 5px; font-size: 13px; margin-bottom: 12px; overflow-wrap: anywhere; }
 
 .eye-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(9px, 1vw, 18px); align-items: stretch; }
 .eye-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--surface); border: 1px solid #ced9d4; border-radius: 9px; }
@@ -249,13 +254,13 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focu
   .queue-statistics > div { display: flex; align-items: center; gap: 5px; }
   .queue-statistics > div + div { padding: 0; border: 0; }
   .queue-statistics dd { padding: 0; font-size: 12px; }
+  .queue-export { margin-top: 3px; }
   .queue-header, .task-row { padding-inline: 14px; grid-template-columns: 36px minmax(0, 1fr) auto; }
   .queue-header { padding-block: 3px; }
   .task-list { max-height: 104px; }
   .task-row { min-height: 31px; }
   .reading-room { overflow: visible; padding: 12px 10px; }
-  .task-heading { flex-wrap: wrap; margin-bottom: 10px; }
-  .task-actions { align-items: flex-start; }
+  .task-heading { margin-bottom: 10px; }
   .eye-grid { gap: 10px; }
 }
 @media (max-width: 580px) {
