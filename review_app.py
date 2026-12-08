@@ -15,11 +15,13 @@ from PIL import Image
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
+from starlette.middleware import Middleware
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from research_results import default_sources, export_results, has_disease_name, research_results
+from annotator_access import AnnotatorAccess, signing_key
+from research_results import HISTORICAL_ANNOTATOR, default_sources, export_results, has_disease_name, research_results
 
 
 PROJECT = Path(__file__).resolve().parent
@@ -141,12 +143,24 @@ def prepare_slot(row, name, root, files):
 
 def init_db(path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(path)) as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS reviews (
-            task_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, status TEXT NOT NULL,
-            answers TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    with closing(sqlite3.connect(path, timeout=10)) as db, db:
+        # Inspect and migrate under the same lock if multiple workers start at once.
+        db.execute("BEGIN IMMEDIATE")
+        columns = {row[1] for row in db.execute("PRAGMA table_info(reviews)")}
+        if "annotator" in columns:
+            return
+        if columns:
+            db.execute("ALTER TABLE reviews RENAME TO reviews_before_annotators")
+        db.execute("""CREATE TABLE reviews (
+            annotator TEXT NOT NULL, task_id TEXT NOT NULL, revision INTEGER NOT NULL,
+            status TEXT NOT NULL, answers TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (annotator, task_id)
         )""")
-        db.commit()
+        if columns:
+            db.execute("""INSERT INTO reviews (annotator, task_id, revision, status, answers, updated_at)
+                          SELECT ?, task_id, revision, status, answers, updated_at FROM reviews_before_annotators""",
+                       (HISTORICAL_ANNOTATOR,))
+            db.execute("DROP TABLE reviews_before_annotators")
 
 
 def empty_answers(task):
@@ -164,7 +178,8 @@ def task_by_id(request):
 
 def tasks(request):
     with closing(sqlite3.connect(request.app.state.db_path)) as db:
-        statuses = dict(db.execute("SELECT task_id, status FROM reviews"))
+        statuses = dict(db.execute("SELECT task_id, status FROM reviews WHERE annotator = ?",
+                                   (request.scope["annotator"],)))
     summaries = [
         {**{k: task[k] for k in ("id", "number", "patient_id", "disease")}, "status": statuses.get(task["id"], "new")}
         for task in request.app.state.catalog.values()
@@ -173,8 +188,9 @@ def tasks(request):
                         headers={"Cache-Control": "no-store"})
 
 
-def read_review(db, task):
-    row = db.execute("SELECT status, revision, answers FROM reviews WHERE task_id=?", (task["id"],)).fetchone()
+def read_review(db, task, annotator):
+    row = db.execute("SELECT status, revision, answers FROM reviews WHERE annotator = ? AND task_id = ?",
+                     (annotator, task["id"])).fetchone()
     if row is None:
         return "new", 0, empty_answers(task)
     answers = json.loads(row[2])
@@ -188,7 +204,7 @@ def read_review(db, task):
 def task_detail(request):
     task = task_by_id(request)
     with closing(sqlite3.connect(request.app.state.db_path)) as db:
-        status, revision, answers = read_review(db, task)
+        status, revision, answers = read_review(db, task, request.scope["annotator"])
     view = {key: task[key] for key in ("id", "number", "patient_id", "disease", "eyes")}
     return JSONResponse({**view, "status": status, "revision": revision, "answers": answers},
                         headers={"Cache-Control": "no-store"})
@@ -231,10 +247,10 @@ def validate_review(body, task):
             raise HTTPException(422, f"{eye} 的选择或说明无效")
 
 
-def write_review(path, task, body):
+def write_review(path, task, body, annotator):
     with closing(sqlite3.connect(path, timeout=10)) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        status, revision, old_answers = read_review(db, task)
+        status, revision, old_answers = read_review(db, task, annotator)
         if revision != body["revision"]:
             raise HTTPException(409, "标注已在其他页面更新，请重新载入任务")
         answers = {}
@@ -271,10 +287,10 @@ def write_review(path, task, body):
             next_status = "new"
         if status != next_status or answers != old_answers:
             revision += 1
-            db.execute("""INSERT INTO reviews(task_id, revision, status, answers) VALUES (?, ?, ?, ?)
-                ON CONFLICT(task_id) DO UPDATE SET revision=excluded.revision, status=excluded.status,
+            db.execute("""INSERT INTO reviews(annotator, task_id, revision, status, answers) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(annotator, task_id) DO UPDATE SET revision=excluded.revision, status=excluded.status,
                     answers=excluded.answers, updated_at=CURRENT_TIMESTAMP""",
-                (task["id"], revision, next_status, json.dumps(answers, ensure_ascii=False)))
+                (annotator, task["id"], revision, next_status, json.dumps(answers, ensure_ascii=False)))
         return {"status": next_status, "revision": revision}
 
 
@@ -285,7 +301,7 @@ async def save_review(request):
     except (ValueError, UnicodeDecodeError):
         raise HTTPException(400, "请求包含无效 JSON")
     validate_review(body, task)
-    saved = await run_in_threadpool(write_review, request.app.state.db_path, task, body)
+    saved = await run_in_threadpool(write_review, request.app.state.db_path, task, body, request.scope["annotator"])
     return JSONResponse(saved, headers={"Cache-Control": "no-store"})
 
 
@@ -318,20 +334,15 @@ def preview_image(request):
     return serve_image(request, preview=True)
 
 
-def index(request):
-    path = PROJECT / "web" / "index.html"
+def reader_page(request):
+    filename = "research.html" if request.url.path == "/research" else "index.html"
+    path = PROJECT / "web" / filename
     doctor = request.scope.get("campus_doctor")
     if doctor is None:
         return FileResponse(path)
-    # The browser namespaces pending drafts by the authenticated reader.
     page = path.read_text(encoding="utf-8").replace(
-        'data-doctor=""', f'data-doctor="{escape(doctor, quote=True)}"', 1
-    )
-    return HTMLResponse(page)
-
-
-def research_page(request):
-    return FileResponse(PROJECT / "web" / "research.html")
+        'data-campus-doctor=""', f'data-campus-doctor="{escape(doctor, quote=True)}"', 1)
+    return HTMLResponse(page, headers={"Cache-Control": "no-store"})
 
 
 async def error_json(request, exc):
@@ -349,11 +360,12 @@ def create_app():
         app.state.disease_vocabulary = vocabulary
         app.state.db_path = Path(os.environ.get("BZK_REVIEW_DB", PROJECT / ".local" / "reviews.sqlite3"))
         init_db(app.state.db_path)
+        app.state.annotator_key = signing_key(app.state.db_path)
         yield
 
     return Starlette(routes=[
-        Route("/", index),
-        Route("/research", research_page),
+        Route("/", reader_page),
+        Route("/research", reader_page),
         Route("/api/research", research_results),
         Route("/api/research/export.xlsx", export_results),
         Route("/api/tasks", tasks),
@@ -362,7 +374,7 @@ def create_app():
         Route("/api/images/{image_id}", serve_image, name="original"),
         Route("/api/images/{image_id}/preview", preview_image, name="preview"),
         Mount("/static", StaticFiles(directory=PROJECT / "web", check_dir=False), name="static"),
-    ], lifespan=lifespan, exception_handlers={HTTPException: error_json})
+    ], middleware=[Middleware(AnnotatorAccess)], lifespan=lifespan, exception_handlers={HTTPException: error_json})
 
 
 app = create_app()

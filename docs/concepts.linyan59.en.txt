@@ -1,0 +1,60 @@
+英文简称,英文全称
+AH,asteroid hyalosis
+BRAO,branch retinal artery occlusion
+BRVO,branch retinal vein occlusion
+CRAO,central retinal artery occlusion
+CRVO,central retinal vein occlusion
+CSC,central serous chorioretinopathy
+choroidal atrophy,choroidal atrophy
+choroidal mass,choroidal mass
+CNV,choroidal neovascularization
+choroidal thickening,choroidal thickening
+complex post-op vitreoretinal changes,complicated postoperative vitreoretinal change
+DR-1,diabetic retinopathy 1
+DR-2,diabetic retinopathy 2
+DR-3,diabetic retinopathy 3
+DR-4,diabetic retinopathy 4
+DCA,diffuse chorioretinal atrophy
+stable DR after laser,diabetic retinopathy stable after laser
+unstable DR after laser,diabetic retinopathy unstable after laser
+exudative AMD,exudative age related macular degeneration
+air tamponade,intravitreal air tamponade treatment
+ION,ischemic optic neuropathy
+LMH,lamellar macular hole
+LPC,laser photocoagulation
+MA,macular atrophy
+ME,macular edema
+ERM,macular epiretinal membrane
+macular hemorrhages,macular hemorrhages
+macular hole,macular hole
+macular retinoschisis,macular retinoschisis
+mild HTR,mild hypertensive retinopathy
+moderate HTR,moderate hypertensive retinopathy
+MRNF,myelinated retinal nerve fiber
+no abnormality,no abnormality
+non macula drusen,non macula drusen
+nonexudative AMD,nonexudative age related macular degeneration
+optic atrophy in posterior segment,optic atrophy in posterior segment
+other choroidal abnormality,other choroidal abnormality
+other degeneration,other degeneration
+other macular abnormality,other macular abnormality
+other optic nerve abnormality,other optic nerve abnormality
+other retinal abnormality,other retinal abnormality
+other retinopathy,other retinopathy
+other vitreous abnormality,other vitreous abnormality
+papilloedema,papilloedema
+pigment changes,pigment changes
+retinal arteriosclerosis,retinal arteriosclerosis
+RAM,retinal artery macroaneurysm
+retinal atrophy,retinal atrophy
+RD,retinal detachment
+retinal pigment epithelial and outer retinal atrophy,retinal pigment epithelial and outer retinal atrophy
+RP,retinitis pigmentosa
+silicone oil filled eyes,silicone oil filled eyes
+spotty patchy lesion,spotty patchy lesion
+subfoveal scar,subfoveal scar
+suspected glaucoma,suspected glaucoma
+tigroid fundus,tigroid fundus
+VMT,vitreomacular traction syndrome
+VH,vitreous hemorrhage
+vitreous opacities,vitreous opacities

@@ -21,6 +21,9 @@ from urllib.parse import urlencode, urlsplit
 from unittest.mock import patch
 
 from starlette.responses import PlainTextResponse
+from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.routing import Route
 
 
 ROOT = Path(os.environ.get("BZK_LINK_TEST_ROOT", Path(__file__).resolve().parents[1]))
@@ -63,6 +66,7 @@ class CampusLinks(unittest.TestCase):
         with patch.dict(os.environ, self.env), patch.dict(sys.modules, {module.__name__: module, "review_app": types.SimpleNamespace(app=dummy_reader)}):
             spec.loader.exec_module(module)
         self.app = module.app
+        self.gateway = module.CampusAccess
 
     def admin(self, action, username="testdoctor"):
         return subprocess.run(
@@ -90,15 +94,24 @@ class CampusLinks(unittest.TestCase):
         self.assertEqual(receipt["expires"], link_expiry(receipt["issued_at"]))
         return token
 
-    def request(self, path, fields=None, cookie=None, origin=ORIGIN):
+    def request(self, path, fields=None, cookie=None, origin=ORIGIN, *, json_body=None, authorization=None,
+                expected_account=None, scheme="https"):
         method = "GET" if fields is None else "POST"
         body = urlencode(fields or {}).encode()
         headers = [(b"host", AUTHORITY.encode())]
         if fields is not None:
             headers.extend([(b"origin", origin.encode()), (b"content-type", b"application/x-www-form-urlencoded")])
+        if json_body is not None:
+            method = "POST"
+            body = json.dumps(json_body).encode()
+            headers.extend([(b"origin", origin.encode()), (b"content-type", b"application/json")])
+        if expected_account:
+            headers.append((b"x-bzk-expected-account", expected_account.encode()))
+        if authorization:
+            headers.append((b"authorization", authorization.encode()))
         if cookie:
             headers.append((b"cookie", cookie.encode()))
-        scope = {"type": "http", "scheme": "https", "method": method, "path": path, "query_string": b"",
+        scope = {"type": "http", "scheme": scheme, "method": method, "path": path, "query_string": b"",
                  "headers": headers, "client": ("127.0.0.1", 12345), "server": ("reader.example.test", 10089),
                  "http_version": "1.1", "asgi": {"version": "3.0"}}
         messages = []
@@ -122,6 +135,79 @@ class CampusLinks(unittest.TestCase):
         self.assertTrue(morsel["secure"] and morsel["httponly"])
         self.assertEqual(morsel["samesite"].lower(), "strict")
         return morsel.key + "=" + morsel.value
+
+    def test_shared_entry_binds_review_to_tab_and_grants_images_separately(self):
+        from annotator_access import AnnotatorAccess, IMAGE_COOKIE, signing_key
+
+        async def view(request):
+            return PlainTextResponse(request.scope.get("annotator", "shared"))
+
+        paths = ("/", "/api/tasks", "/api/research", "/api/research/export.xlsx", "/api/images/example")
+        reader = Starlette(routes=[Route(path, view) for path in paths], middleware=[Middleware(AnnotatorAccess)])
+        db = self.directory / "isolated.sqlite3"
+        reader.state.annotator_key = signing_key(db)
+        self.app = self.gateway(reader, self.directory / "absent.json", AUTHORITY, shared_until=int(time.time()) + 3600)
+        self.assertEqual(self.request("/")[0], 200)
+        self.assertEqual(self.request("/", scheme="http")[0], 400)
+        self.assertEqual(self.request("/api/annotator", json_body={"username": "医生甲"}, origin="https://foreign.example")[0], 403)
+        for name in ("  ", " 历史未署名 "):
+            self.assertEqual(self.request("/api/annotator", json_body={"username": name})[0], 422)
+        status, headers, body = self.request("/api/annotator", json_body={"username": " 医生甲 "})
+        self.assertEqual(status, 200)
+        self.assertIn("no-store", headers["cache-control"])
+        identity = json.loads(body)
+        self.assertEqual(identity["username"], "医生甲")
+        first = "Bearer " + identity["token"]
+        image_access = SimpleCookie(headers["set-cookie"])[IMAGE_COOKIE]
+        self.assertTrue(image_access["secure"] and image_access["httponly"])
+        cookie = IMAGE_COOKIE + "=" + image_access.value
+        _, _, body = self.request("/api/annotator", json_body={"username": "医生乙"})
+        second = "Bearer " + json.loads(body)["token"]
+        for path in paths[1:-1]:
+            self.assertEqual(self.request(path)[0], 401)
+            self.assertEqual(self.request(path, cookie=cookie)[0], 401)
+            self.assertEqual(self.request(path, authorization="Bearer " + image_access.value)[0], 401)
+            self.assertEqual(self.request(path, authorization=first + "x")[0], 401)
+            self.assertEqual(self.request(path, authorization=first)[2].decode(), "医生甲")
+            self.assertEqual(self.request(path, authorization=second, cookie=cookie)[2].decode(), "医生乙")
+        self.assertEqual(self.request(paths[-1])[0], 401)
+        self.assertEqual(self.request(paths[-1], cookie=cookie)[0], 200)
+        self.assertEqual(signing_key(db), reader.state.annotator_key)
+        with patch("time.time", return_value=self.app.shared_until):
+            self.assertEqual(self.request("/")[0], 410)
+            self.assertEqual(self.request("/api/annotator", json_body={"username": "医生甲"})[0], 410)
+            self.assertEqual(self.request("/api/tasks", authorization=first)[0], 410)
+            self.assertEqual(self.request(paths[-1], cookie=cookie)[0], 410)
+
+    def test_legacy_account_binds_reader_pages_and_requests(self):
+        from annotator_access import issue_token, signing_key
+        from review_app import create_app, init_db
+
+        reader = create_app()
+        reader.state.db_path = self.directory / "legacy-reader.sqlite3"
+        init_db(reader.state.db_path)
+        reader.state.annotator_key = signing_key(reader.state.db_path)
+        reader.state.catalog = {"task": {"id": "task", "number": 1, "patient_id": "test", "disease": "DR",
+                                         "eyes": {"OD": {}}, "research_eyes": {"OD": {}}}}
+        reader.state.disease_vocabulary = []
+        self.app = self.gateway(reader, self.accounts, AUTHORITY)
+        cookie = self.cookie_from("/access", {"token": self.issue_link()}, 204)
+
+        for path in ("/", "/research"):
+            status, _, page = self.request(path, cookie=cookie)
+            self.assertEqual(status, 200)
+            self.assertIn(b'data-campus-doctor="testdoctor"', page)
+        self.assertEqual(self.request("/api/tasks", cookie=cookie)[0], 200)
+        status, _, page = self.request("/api/research", cookie=cookie, expected_account="testdoctor")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(page)["rows"][0]["annotator"], "testdoctor")
+
+        self.assertEqual(self.request("/api/annotator", cookie=cookie, json_body={"username": "testdoctor"})[0], 200)
+        self.assertEqual(self.request("/api/annotator", cookie=cookie, json_body={"username": "doctor2"})[0], 403)
+        other = issue_token(reader.state.annotator_key, "review", "doctor2")
+        for path in ("/api/tasks", "/api/research", "/api/research/export.xlsx"):
+            self.assertEqual(self.request(path, cookie=cookie, expected_account="doctor2")[0], 403)
+            self.assertEqual(self.request(path, cookie=cookie, authorization="Bearer " + other)[0], 403)
 
     def test_entry_link_and_logout(self):
         token = self.issue_link()

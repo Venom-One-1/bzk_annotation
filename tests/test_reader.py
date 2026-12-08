@@ -5,16 +5,18 @@ import os
 import re
 import socket
 import sqlite3
+import ssl
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
 from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import URLError
-from urllib.parse import parse_qs, urlsplit
-from urllib.request import ProxyHandler, build_opener
+from urllib.parse import parse_qs, quote, urlsplit
+from urllib.request import HTTPSHandler, ProxyHandler, build_opener
 
 from openpyxl import load_workbook
 from playwright.sync_api import expect, sync_playwright
@@ -24,41 +26,51 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ReadingWorkstation(unittest.TestCase):
+    username = "医生甲"
+
     @classmethod
     def setUpClass(cls):
         temp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temp.cleanup)
         cls.test_db = Path(temp.name) / "test.sqlite3"
+        cert, key = (Path(temp.name) / name for name in ("loopback.crt", "loopback.key"))
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                        "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1",
+                        "-keyout", str(key), "-out", str(cert)], check=True, capture_output=True)
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             listener.listen()
-            cls.url = f"http://127.0.0.1:{listener.getsockname()[1]}"
+            authority = f"127.0.0.1:{listener.getsockname()[1]}"
+            cls.url = "https://" + authority
             process = subprocess.Popen(
-                [sys.executable, "-B", "-m", "uvicorn", "review_app:app",
-                 "--fd", str(listener.fileno()), "--log-level", "warning"],
+                [sys.executable, "-B", "-m", "uvicorn", "campus_app:app",
+                 "--fd", str(listener.fileno()), "--log-level", "warning",
+                 "--ssl-certfile", str(cert), "--ssl-keyfile", str(key)],
                 cwd=ROOT,
-                env={**os.environ, "BZK_REVIEW_DB": str(cls.test_db), "BZK_MANIFEST_DIR": str(ROOT / "data/BZK260824")},
+                env={**os.environ, "BZK_REVIEW_DB": str(cls.test_db), "BZK_MANIFEST_DIR": str(ROOT / "data/BZK260824"),
+                     "BZK_CAMPUS_ENTRY": "shared", "BZK_CAMPUS_SHARED_ISSUED_AT": datetime.now(timezone.utc).isoformat(),
+                     "BZK_CAMPUS_AUTHORITY": authority},
                 pass_fds=(listener.fileno(),),
             )
         def stop_server():
             process.terminate()
             process.wait(timeout=15)
         cls.addClassCleanup(stop_server)
-        http = build_opener(ProxyHandler({}))
+        http = build_opener(ProxyHandler({}), HTTPSHandler(context=ssl.create_default_context(cafile=str(cert))))
         for _ in range(60):
             if process.poll() is not None:
                 raise RuntimeError(f"Uvicorn exited with code {process.returncode}")
             try:
-                with http.open(cls.url + "/api/tasks", timeout=1) as response:
+                with http.open(cls.url + "/", timeout=1) as response:
                     if response.status == 200:
                         break
             except (URLError, TimeoutError):
                 time.sleep(.1)
         else:
             raise RuntimeError("Uvicorn did not start")
-        playwright = sync_playwright().start()
-        cls.addClassCleanup(playwright.stop)
-        cls.browser = playwright.chromium.launch(
+        cls.playwright = sync_playwright().start()
+        cls.addClassCleanup(cls.playwright.stop)
+        cls.browser = cls.playwright.chromium.launch(
             executable_path=os.environ.get("BZK_TEST_CHROMIUM"), headless=True
         )
         cls.addClassCleanup(cls.browser.close)
@@ -66,16 +78,45 @@ class ReadingWorkstation(unittest.TestCase):
     def setUp(self):
         with closing(sqlite3.connect(self.test_db)) as db, db:
             db.execute("DELETE FROM reviews")
-        self.page = self.browser.new_page(viewport={"width": 1440, "height": 960})
-        self.addCleanup(self.page.close)
+        context = self.browser.new_context(viewport={"width": 1440, "height": 960}, ignore_https_errors=True)
+        self.addCleanup(context.close)
+        self.page = context.new_page()
         self.page_errors = []
         self.page.on("pageerror", lambda err: self.page_errors.append(str(err)))
+        self.page.goto(self.url + "/")
+        session = self.enter_username(self.page, self.username)
+        expect(self.page.locator("#patient-id")).to_have_text("patient_175")
+        self.api = self.playwright.request.new_context(
+            ignore_https_errors=True, extra_http_headers={"Authorization": "Bearer " + session["token"], "Origin": self.url}
+        )
+        self.addCleanup(self.api.dispose)
+
+    def enter_username(self, page, name):
+        expect(page.locator("#annotator-dialog")).to_be_visible()
+        page.locator("#annotator-name").fill(name)
+        with page.expect_response(lambda response: response.url.endswith("/api/annotator")
+                                  and response.request.method == "POST") as accepted:
+            page.locator("#annotator-name").press("Enter")
+        self.assertTrue(accepted.value.ok)
+        expect(page.locator("#annotator-dialog")).to_be_hidden()
+        expect(page.locator("#current-annotator")).to_contain_text(name.strip())
+        return accepted.value.json()
+
+    def draft_key(self, task_id):
+        return f"bzk-review-v2:{quote(self.username, safe='')}:{task_id}"
 
     def tearDown(self):
         self.assertEqual(self.page_errors, [])
 
+    def open_named_page(self, path):
+        self.page.goto(self.url + path, wait_until="domcontentloaded")
+        # Chromium treats a goto to the exact current URL as a reload of this tab.
+        self.page.wait_for_selector("#annotator-dialog[open], #current-annotator:not([hidden])")
+        if self.page.locator("#annotator-dialog").is_visible():
+            self.enter_username(self.page, self.username)
+
     def visit(self, patient):
-        self.page.goto(f"{self.url}/?patient={patient}", wait_until="domcontentloaded")
+        self.open_named_page(f"/?patient={patient}")
         expect(self.page.locator("#patient-id")).to_have_text(patient)
 
     def eye(self, side):
@@ -89,6 +130,167 @@ class ReadingWorkstation(unittest.TestCase):
         expect(locator).to_be_visible()
         locator.evaluate("img => img.decode()")
         self.assertGreater(locator.evaluate("img => img.naturalWidth"), 0)
+
+    def test_two_browsers_review_patient_175_independently(self):
+        first = self.page
+        other_browser = self.playwright.chromium.launch(
+            executable_path=os.environ.get("BZK_TEST_CHROMIUM"), headless=True
+        )
+        self.addCleanup(other_browser.close)
+        second = other_browser.new_page(ignore_https_errors=True)
+        second.on("pageerror", lambda err: self.page_errors.append(str(err)))
+        second.goto(self.url + "/")
+        expect(second.locator(".task-row")).to_have_count(0)
+        second.locator("#annotator-name").fill("   ")
+        second.locator("#annotator-enter").click()
+        expect(second.get_by_text("请输入用户名", exact=True)).to_be_visible()
+        self.enter_username(second, " 医生乙 ")
+
+        participants = [(first, "医生甲", "甲的右眼记录", "阳性", "阴性"),
+                        (second, "医生乙", "乙的右眼记录", "阴性", "阳性")]
+        for page, _, _, _, _ in participants:
+            expect(page.locator("#patient-id")).to_have_text("patient_175")
+            expect(page.locator("#count-unannotated")).to_have_text("138")
+            expect(page.locator("#count-completed")).to_have_text("0")
+        for page, _, note, right, left in participants:
+            od = page.locator(".eye-card[data-eye=OD]")
+            os_eye = page.locator(".eye-card[data-eye=OS]")
+            od.get_by_role("button", name="DR" + right, exact=True).click()
+            od.get_by_role("combobox").first.fill(note)
+            os_eye.get_by_role("button", name="DR" + left, exact=True).click()
+
+            expect(page.locator("#save-state")).to_have_text("草稿已保存")
+            expect(page.locator("#count-in-progress")).to_have_text("1")
+            expect(od.get_by_role("combobox").first).to_have_value(note)
+            if page == first:
+                first.locator("#complete-task").click()
+                expect(first.locator("#patient-id")).to_have_text("patient_176")
+                expect(first.locator("#count-completed")).to_have_text("1")
+                expect(first.locator("#count-in-progress")).to_have_text("0")
+                second.reload()
+                expect(second.locator("#task-status")).to_have_text("未标注")
+                expect(second.locator("#count-unannotated")).to_have_text("138")
+                expect(second.locator(".eye-card button[aria-pressed=true]")).to_have_count(0)
+                for field in second.locator(".eye-card input[role=combobox]").all():
+                    expect(field).to_have_value("")
+        expect(second.locator("#patient-id")).to_have_text("patient_175")
+        expect(second.locator("#task-status")).to_have_text("标注中")
+        expect(second.locator("#count-completed")).to_have_text("0")
+
+        for page, name, note, right, left in participants:
+            other_name = "医生乙" if page == first else "医生甲"
+            status = "done" if page == first else "draft"
+            expect(page.locator("body")).not_to_contain_text(other_name)
+            columns, reviewed = self.download_workbook(page.locator("#export-reviewed").click, page)
+            self.assertIn("标注者", columns)
+            eyes = {("patient_175", "OD"), ("patient_175", "OS")}
+            self.assertEqual(set(reviewed), eyes if status == "done" else set())
+
+            page.locator("#research-link").click()
+            expect(page.locator("#current-annotator")).to_contain_text(name)
+            page.locator("#status-filter").select_option(status)
+            rows = page.locator(".result-row")
+            expect(rows).to_have_count(2)
+            od = page.locator(".result-row[data-eye=OD]")
+            expect(od).to_have_attribute("data-patient", "patient_175")
+            expect(od.locator(".conclusion")).to_have_text("DR" + right)
+            expect(od.locator(".disease-tag-text")).to_contain_text(note)
+            _, filtered = self.download_workbook(page.locator("#export-results").click, page)
+            self.assertEqual(set(filtered), eyes)
+            self.assertEqual({row["标注者"] for row in filtered.values()}, {name})
+            self.assertEqual(filtered["patient_175", "OD"]["病种标签1"], note)
+            self.assertEqual(filtered["patient_175", "OD"]["医生结论"], "DR" + right)
+            self.assertEqual(filtered["patient_175", "OS"]["医生结论"], "DR" + left)
+            if status == "done":
+                self.assertEqual(reviewed, filtered)
+
+            od.locator(".task-review-link").click()
+            expect(page.locator("#current-annotator")).to_contain_text(name)
+            expect(page.locator(".eye-card[data-eye=OD] .review-disease-tags")).to_contain_text(note)
+            expect(page.locator(".eye-card[data-eye=OS] .review-conclusion")).to_have_text("DR" + left)
+            expect(page.locator("body")).not_to_contain_text(other_name)
+
+        second.close()
+        resumed = other_browser.new_page(ignore_https_errors=True)
+        resumed.goto(self.url + "/")
+        self.enter_username(resumed, "医生乙")
+        expect(resumed.locator("#patient-id")).to_have_text("patient_175")
+        expect(resumed.locator("#task-status")).to_have_text("标注中")
+        expect(resumed.locator("#count-completed")).to_have_text("0")
+        od = resumed.locator(".eye-card[data-eye=OD]")
+        expect(od.get_by_role("combobox").first).to_have_value("乙的右眼记录")
+        expect(od.get_by_role("button", name="DR阴性")).to_have_attribute("aria-pressed", "true")
+
+    def test_sibling_tabs_keep_their_own_pending_edit_and_identity(self):
+        first = self.page
+        second = first.context.new_page()
+        self.addCleanup(second.close)
+        second.goto(self.url + "/")
+        self.enter_username(second, "医生乙")
+        # Keep both tabs' pending records on the client, then let each reload save them.
+        failed = "**/api/tasks/*/review"
+        for page, note in [(first, "甲待恢复"), (second, "乙待恢复")]:
+            page.on("dialog", lambda dialog: dialog.accept())
+            page.route(failed, lambda route: route.abort("failed"))
+            field = page.locator(".eye-card[data-eye=OD]").get_by_role("combobox").first
+            field.fill(note)
+            expect(page.locator("#save-state")).to_contain_text("保存失败")
+        for page, name, note in [(second, "医生乙", "乙待恢复"), (first, "医生甲", "甲待恢复")]:
+            page.unroute(failed)
+            page.reload()
+            expect(page.locator("#current-annotator")).to_contain_text(name)
+            field = page.locator(".eye-card[data-eye=OD]").get_by_role("combobox").first
+            expect(field).to_have_value(note)
+            expect(page.locator("#save-state")).to_have_text("草稿已保存")
+        with closing(sqlite3.connect(self.test_db)) as db:
+            saved = db.execute("SELECT annotator, answers FROM reviews WHERE task_id = ?",
+                               ("BZK260824:patient_175:DR",))
+            self.assertEqual({name: json.loads(answers)["OD"]["disease_tags"][0] for name, answers in saved},
+                             {"医生甲": "甲待恢复", "医生乙": "乙待恢复"})
+
+    def test_deep_links_prompt_and_do_not_adopt_unsigned_records(self):
+        task = "BZK260824:patient_175:DR"
+        answers = {eye: {"choice": "positive", "disease_tags": ["未署名的记录", "", ""]}
+                   for eye in ("OD", "OS")}
+        with closing(sqlite3.connect(self.test_db)) as db, db:
+            db.execute("INSERT INTO reviews(annotator, task_id, revision, status, answers) VALUES(?, ?, 2, 'done', ?)",
+                       ("历史未署名", task, json.dumps(answers)))
+
+        for destination in ["/research?status=done", f"/?task={task}&mode=research"]:
+            with self.subTest(destination=destination):
+                page = self.page.context.new_page()
+                try:
+                    page.goto(self.url + destination)
+                    expect(page.locator("#annotator-dialog")).to_be_visible()
+                    expect(page.locator(".eye-card,.result-row")).to_have_count(0)
+                    page.locator("#annotator-name").fill("历史未署名")
+                    with page.expect_response(lambda response: response.url.endswith("/api/annotator")) as denied:
+                        page.locator("#annotator-enter").click()
+                    self.assertFalse(denied.value.ok)
+                    expect(page.locator("#annotator-dialog")).to_be_visible()
+                    self.enter_username(page, self.username)
+                    if destination.startswith("/research"):
+                        expect(page.locator("#result-count")).to_contain_text("共 0 眼")
+                    else:
+                        expect(page.locator("#patient-id")).to_have_text("patient_175")
+                        expect(page.locator("#task-status")).to_have_text("未标注")
+                        expect(page.locator(".review-conclusion").first).to_have_text("未填写")
+                    expect(page.locator("body")).not_to_contain_text("未署名的记录")
+                finally:
+                    page.close()
+
+        # Old anonymous sessionStorage caches on upgraded tabs have no author either.
+        self.page.evaluate("""([task, answers]) => {
+            sessionStorage.setItem("bzk-review:draft:" + task, JSON.stringify({
+                revision: 0, status: "new", base: "{}", latest: JSON.stringify(answers), sent: []
+            }));
+        }""", [task, answers])
+        self.page.reload()
+        expect(self.page.locator("#task-status")).to_have_text("未标注")
+        expect(self.fields("OD").first).to_have_value("")
+        with closing(sqlite3.connect(self.test_db)) as db:
+            self.assertEqual(db.execute("SELECT annotator, revision, status, answers FROM reviews").fetchall(),
+                             [("历史未署名", 2, "done", json.dumps(answers))])
 
     def test_01_case_images(self):
         self.visit("patient_305")
@@ -131,7 +333,7 @@ class ReadingWorkstation(unittest.TestCase):
                             patient.evaluate("el => getComputedStyle(el).color"))
 
     def test_pm_cnv_display_across_source_spellings(self):
-        tasks = self.page.request.get(self.url + "/api/tasks").json()["tasks"]
+        tasks = self.api.get(self.url + "/api/tasks").json()["tasks"]
         sources = [task for task in tasks if task["id"].endswith((":CNV", ":PM-CNV"))]
         self.assertEqual(len(sources), 41)
         self.assertEqual({task["disease"] for task in sources}, {"PM-CNV"})
@@ -234,15 +436,15 @@ class ReadingWorkstation(unittest.TestCase):
             expect(complete).to_be_disabled()
         expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
         endpoint = self.url + "/api/tasks/BZK260824:patient_181:AMD"
-        draft = self.page.request.get(endpoint).json()
-        rejected = self.page.request.put(endpoint + "/review", data={
+        draft = self.api.get(endpoint).json()
+        rejected = self.api.put(endpoint + "/review", data={
             "revision": draft["revision"], "answers": draft["answers"], "complete": True,
         })
         self.assertEqual(rejected.status, 422)
         left.fill(free_text)
         complete.click()
         expect(self.page.locator("#patient-id")).to_have_text("patient_182")
-        stored = self.page.request.get(endpoint).json()
+        stored = self.api.get(endpoint).json()
         self.assertEqual(stored["status"], "done")
         self.assertEqual(stored["answers"]["OS"]["disease_tags"], ["", "", free_text])
         self.assertIsNone(stored["answers"]["OS"]["choice"])
@@ -250,7 +452,7 @@ class ReadingWorkstation(unittest.TestCase):
     def test_autocomplete_slots_and_single_line_entry(self):
         self.visit("patient_181")
         od, os_eye = self.eye("OD"), self.eye("OS")
-        vocabulary = self.page.request.get(self.url + "/api/tasks").json()["disease_vocabulary"]
+        vocabulary = self.api.get(self.url + "/api/tasks").json()["disease_vocabulary"]
         self.assertEqual(vocabulary, (ROOT / "docs/concepts.linyan59.txt").read_text().splitlines())
         for side in ("OD", "OS"):
             expect(self.fields(side)).to_have_count(3)
@@ -286,7 +488,7 @@ class ReadingWorkstation(unittest.TestCase):
         expect(second).to_have_value(re.compile("macular[_ ]edema", re.I))
         expect(third).to_have_value("Rare clinician-entered disease")
         endpoint = self.url + "/api/tasks/BZK260824:patient_181:AMD"
-        draft = self.page.request.get(endpoint).json()
+        draft = self.api.get(endpoint).json()
         self.assertEqual(draft["answers"]["OD"]["disease_tags"], [
             "macular_epiretinal_membrane", "macular_edema", "Rare clinician-entered disease",
         ])
@@ -306,7 +508,7 @@ class ReadingWorkstation(unittest.TestCase):
         self.visit("patient_260")
         expect(self.fields("OD").nth(1)).to_have_value("右眼词表外病种")
         expect(self.page.locator("#task-status")).to_have_text("已标注")
-        saved = self.page.request.get(self.url + "/api/tasks/BZK260824:patient_260:DR").json()
+        saved = self.api.get(self.url + "/api/tasks/BZK260824:patient_260:DR").json()
         self.assertEqual(set(saved["answers"]), {"OD"})
         self.assertIsNone(saved["answers"]["OD"]["choice"])
 
@@ -516,7 +718,7 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
         task_id = self.page.locator(".task-row[aria-current=true]").get_attribute("data-task")
         detail_url = self.url + "/api/tasks/" + task_id
-        persisted = self.page.request.get(detail_url).json()
+        persisted = self.api.get(detail_url).json()
         self.assertEqual(persisted["status"], "draft")
         self.assertEqual(persisted["answers"]["OD"]["disease_tags"], ["刷新前最后一笔", "右眼补记", ""])
         self.assertEqual(persisted["answers"]["OS"]["choice"], "negative")
@@ -528,20 +730,20 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#patient-id")).to_have_text("patient_199")
         expect(note).to_have_value("切换前补记")
         expect(self.eye("OS").get_by_role("button", name=re.compile("阴性$"))).to_have_attribute("aria-pressed", "true")
-        self.assertEqual(self.page.request.get(detail_url).json()["answers"]["OD"]["disease_tags"][0], "切换前补记")
+        self.assertEqual(self.api.get(detail_url).json()["answers"]["OD"]["disease_tags"][0], "切换前补记")
 
     def seed_review(self, task, *, complete):
         endpoint = f"{self.url}/api/tasks/{task['id']}"
-        data = self.page.request.get(endpoint).json()
+        data = self.api.get(endpoint).json()
         answers = {side: {"choice": "negative", "disease_tags": ["", "", ""]} for side in data["eyes"]}
-        response = self.page.request.put(endpoint + "/review", data={
+        response = self.api.put(endpoint + "/review", data={
             "answers": answers, "complete": complete, "revision": data["revision"],
         })
         self.assertEqual(response.status, 200)
 
     def test_stage3_advance_after_save(self):
         # Last task wraps to the start, where a draft and a completed task precede the next new task.
-        tasks = self.page.request.get(self.url + "/api/tasks").json()["tasks"]
+        tasks = self.api.get(self.url + "/api/tasks").json()["tasks"]
         self.seed_review(tasks[0], complete=False)
         self.seed_review(tasks[1], complete=True)
         self.visit(tasks[-1]["patient_id"])
@@ -559,7 +761,7 @@ class ReadingWorkstation(unittest.TestCase):
         self.page.get_by_role("button", name="重试保存").click()
         expect(self.page.locator("#patient-id")).to_have_text(tasks[2]["patient_id"])
         expect(self.page.locator("#count-completed")).to_have_text("2")
-        stored = self.page.request.get(f"{self.url}/api/tasks/{tasks[-1]['id']}").json()
+        stored = self.api.get(f"{self.url}/api/tasks/{tasks[-1]['id']}").json()
         self.assertEqual(stored["status"], "done")
         self.assertTrue(all(answer["choice"] == "negative" for answer in stored["answers"].values()))
 
@@ -589,7 +791,7 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#save-state")).to_contain_text("保存失败")
         self.page.unroute("**/api/tasks/*/review")
         remote = {"OD": {"choice": "negative", "disease_tags": ["另一窗口的病种", "", ""]}}
-        result = self.page.request.put(endpoint + "/review", data={
+        result = self.api.put(endpoint + "/review", data={
             "answers": remote, "revision": 0, "complete": True,
         })
         self.assertTrue(result.ok)
@@ -598,13 +800,13 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#task-status")).to_have_text("已标注")
         expect(self.toggle("OD", "DR阴性")).to_have_attribute("aria-pressed", "true")
         expect(self.page.locator("#save-state")).to_contain_text("阳性")
-        self.assertEqual(self.page.request.get(endpoint).json()["answers"]["OD"]["disease_tags"], remote["OD"]["disease_tags"])
+        self.assertEqual(self.api.get(endpoint).json()["answers"]["OD"]["disease_tags"], remote["OD"]["disease_tags"])
 
-    def test_pre_upgrade_tab_recovers_draft_without_erasing_newer_note(self):
+    def test_named_tab_recovers_older_answer_format_without_erasing_newer_note(self):
         self.visit("patient_260")
         task_id = "BZK260824:patient_260:DR"
         endpoint = self.url + "/api/tasks/" + task_id
-        cache_key = "bzk-review:draft:" + task_id
+        cache_key = self.draft_key(task_id)
 
         def set_legacy_cache(revision, status, old_choice, choice):
             self.page.evaluate("""([key, revision, status, oldChoice, choice]) => {
@@ -618,22 +820,22 @@ class ReadingWorkstation(unittest.TestCase):
         self.page.reload()
         expect(self.toggle("OD", "DR阳性")).to_have_attribute("aria-pressed", "true")
         expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
-        draft = self.page.request.get(endpoint).json()
+        draft = self.api.get(endpoint).json()
         self.assertEqual(draft["answers"]["OD"]["doctor_note"], "")
 
         set_legacy_cache(draft["revision"], "draft", "positive", "negative")
         remote = {"OD": {"choice": "negative", "disease_tags": ["另一窗口的病种", "", ""]}}
-        response = self.page.request.put(endpoint + "/review", data={
+        response = self.api.put(endpoint + "/review", data={
             "answers": remote, "revision": draft["revision"], "complete": False,
         })
         self.assertTrue(response.ok)
         self.page.reload()
         expect(self.fields("OD").first).to_have_value("另一窗口的病种")
         expect(self.page.locator("#save-state")).to_contain_text("核对")
-        self.assertEqual(self.page.request.get(endpoint).json()["answers"]["OD"]["disease_tags"], remote["OD"]["disease_tags"])
+        self.assertEqual(self.api.get(endpoint).json()["answers"]["OD"]["disease_tags"], remote["OD"]["disease_tags"])
 
     def test_stage3_finish_remaining_draft(self):
-        tasks = self.page.request.get(self.url + "/api/tasks").json()["tasks"]
+        tasks = self.api.get(self.url + "/api/tasks").json()["tasks"]
         for task in tasks[:-1]:
             self.seed_review(task, complete=(task != tasks[0]))
         self.visit(tasks[-1]["patient_id"])
@@ -647,8 +849,8 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#count-completed")).to_have_text(str(len(tasks)))
         expect(self.page.locator("#complete-task")).to_be_disabled()
 
-    def download_workbook(self, trigger):
-        with self.page.expect_download() as pending:
+    def download_workbook(self, trigger, page=None):
+        with (page or self.page).expect_download() as pending:
             trigger()
         download = pending.value
         self.assertTrue(download.suggested_filename.endswith(".xlsx"))
@@ -679,8 +881,8 @@ class ReadingWorkstation(unittest.TestCase):
         old = {"OD": {"choice": "other", "note": "原其他说明", "doctor_note": "原医生备注",
                       "selected_labels": ["旧推荐标签"]}}
         with closing(sqlite3.connect(self.test_db)) as db, db:
-            db.execute("INSERT INTO reviews(task_id, revision, status, answers) VALUES(?, 1, 'done', ?)",
-                       (task_id, json.dumps(old)))
+            db.execute("INSERT INTO reviews(annotator, task_id, revision, status, answers) VALUES(?, ?, 1, 'done', ?)",
+                       (self.username, task_id, json.dumps(old)))
         self.visit("patient_260")
         for field in self.fields("OD").all():
             expect(field).to_have_value("")
@@ -688,7 +890,7 @@ class ReadingWorkstation(unittest.TestCase):
         self.fields("OD").nth(2).fill("新病种")
         self.page.locator("#complete-task").click()
         expect(self.page.locator("#patient-id")).to_have_text("patient_261")
-        self.page.goto(self.url + "/research?choice=disease_only&status=done")
+        self.open_named_page("/research?choice=disease_only&status=done")
         result = self.page.locator("#result-rows .result-row")
         expect(result).to_have_count(1)
         expect(result.locator(".conclusion")).to_have_text("仅填写病种")
@@ -710,8 +912,8 @@ class ReadingWorkstation(unittest.TestCase):
         legacy = {"OD": {"choice": "positive", "note": "", "doctor_note": "=对照\n上次影像"},
                   "OS": {"choice": "other", "note": "前膜", "doctor_note": "左眼随访"}}
         with closing(sqlite3.connect(self.test_db)) as db, db:
-            db.execute("INSERT INTO reviews(task_id, revision, status, answers) VALUES(?, 1, 'done', ?)",
-                       ("BZK260824:patient_187:DR", json.dumps(legacy)))
+            db.execute("INSERT INTO reviews(annotator, task_id, revision, status, answers) VALUES(?, ?, 1, 'done', ?)",
+                       (self.username, "BZK260824:patient_187:DR", json.dumps(legacy)))
         cases = {
             "patient_187": ("已标注", {"OD": ("positive", []), "OS": ("other", [])}),
             "patient_245": ("标注中", {"OD": ("negative", ["下排缺图"]), "OS": (None, [])}),
@@ -832,7 +1034,7 @@ class ReadingWorkstation(unittest.TestCase):
         export_url = download_link.evaluate("link => link.href")
         self.assertIn("snapshot", parse_qs(urlsplit(export_url).query))
         self.seed_review({"id": all_rows[key]["任务标识"]}, complete=True)
-        self.assertEqual(self.page.request.get(export_url).status, 409)
+        self.assertEqual(self.api.get(export_url).status, 409)
         download_link.click()
         expect(self.page.locator("#research-error")).to_be_visible()
         self.page.locator("#retry-load").click()
@@ -855,7 +1057,7 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#result-count")).to_contain_text("276")
         task_id = "BZK260824:patient_260:DR"
         endpoint = self.url + "/api/tasks/" + task_id
-        persisted = self.page.request.get(endpoint).json()
+        persisted = self.api.get(endpoint).json()
         self.assertEqual(persisted["answers"]["OD"]["disease_tags"], ["服务器已保存", "", "未见异常"])
         for field, value in (("disease", "DR"), ("status", "draft"), ("choice", "disease_only")):
             self.page.locator(f"#{field}-filter").select_option(value)
@@ -869,7 +1071,7 @@ class ReadingWorkstation(unittest.TestCase):
 
         # A tab may hold a newer unsent local answer. Read-only access must never
         # restore, write, or remove it, even if its revision is still current.
-        cache_key = "bzk-review:draft:" + task_id
+        cache_key = self.draft_key(task_id)
         cache = self.page.evaluate("""([key, task]) => {
             const pack = a => JSON.stringify(a);
             const local = structuredClone(task.answers);
@@ -900,7 +1102,7 @@ class ReadingWorkstation(unittest.TestCase):
             expect(self.page.locator(f"#{field}-filter")).to_have_value(values[0])
         self.assertEqual(self.page.evaluate("key => sessionStorage.getItem(key)", cache_key), cache)
         self.assertEqual(writes, [])
-        latest = self.page.request.get(endpoint).json()
+        latest = self.api.get(endpoint).json()
         self.assertEqual((latest["revision"], latest["answers"]), (persisted["revision"], persisted["answers"]))
 
 
@@ -908,7 +1110,7 @@ class ReadingWorkstation(unittest.TestCase):
         # Distinct populations exercise each queue filter; only two patients are completed.
         for patient, complete in [("patient_187", True), ("patient_260", True), ("patient_245", False)]:
             self.seed_review({"id": f"BZK260824:{patient}:DR"}, complete=complete)
-        self.page.goto(self.url + "/research?status=done")
+        self.open_named_page("/research?status=done")
         expect(self.page.locator("#result-count")).to_contain_text("共 4 眼")
         columns, reference = self.download_workbook(self.page.locator("#export-results").click)
         self.assertEqual(set(reference), {(p, eye) for p in ("patient_187", "patient_260")
@@ -958,7 +1160,7 @@ class ReadingWorkstation(unittest.TestCase):
         self.assertEqual(set(rows), {("patient_260", "OD"), ("patient_260", "OS")})
         expect(self.page.locator("#patient-id")).to_have_text("patient_187")
         expect(select.locator("option:checked")).to_have_text("已标注")
-        first = self.page.request.get(self.url + "/api/tasks/BZK260824:patient_187:DR").json()
+        first = self.api.get(self.url + "/api/tasks/BZK260824:patient_187:DR").json()
         self.assertEqual((first["status"], first["answers"]["OD"]["disease_tags"][0]), ("draft", "导出前补记"))
 
         self.page.locator(".task-row[data-patient=patient_260]").click()
@@ -973,10 +1175,10 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#export-feedback")).to_contain_text("保存失败")
         self.assertEqual((attempted_exports, downloads), ([], []))
         endpoint = self.url + "/api/tasks/BZK260824:patient_260:DR"
-        self.assertEqual(self.page.request.get(endpoint).json()["status"], "done")
+        self.assertEqual(self.api.get(endpoint).json()["status"], "done")
         self.page.unroute(failed)
         self.assertEqual(self.download_workbook(export.click), (columns, {}))
-        second = self.page.request.get(endpoint).json()
+        second = self.api.get(endpoint).json()
         self.assertEqual((second["status"], second["answers"]["OD"]["disease_tags"][0]), ("draft", "重试后保存"))
         expect(self.page.locator("#patient-id")).to_have_text("patient_260")
         expect(select.locator("option:checked")).to_have_text("已标注")

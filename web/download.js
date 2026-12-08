@@ -1,7 +1,7 @@
 'use strict';
 
 async function downloadWorkbook(url, filename, signal) {
-  const response = await fetch(url, {cache: 'no-store', signal});
+  const response = await annotator.fetch(url, {cache: 'no-store', signal});
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     const error = new Error(body.error || '导出失败，请重试。');

@@ -12,6 +12,7 @@ from threading import Barrier
 
 from starlette.exceptions import HTTPException
 
+from research_results import HISTORICAL_ANNOTATOR
 from review_app import display_disease, init_db, read_review, validate_review, write_review
 
 
@@ -44,14 +45,14 @@ class ReviewStoreTests(unittest.TestCase):
         }
         self.empty = {"OD": answer(), "OS": answer()}
 
-    def load(self):
+    def load(self, annotator="医生甲"):
         with closing(sqlite3.connect(self.database)) as db:
-            return read_review(db, self.task)
+            return read_review(db, self.task, annotator)
 
-    def save(self, answers, revision, complete=False):
+    def save(self, answers, revision, complete=False, annotator="医生甲"):
         body = {"answers": answers, "revision": revision, "complete": complete}
         validate_review(body, self.task)
-        return write_review(self.database, self.task, body)
+        return write_review(self.database, self.task, body, annotator)
 
     def assert_rejected(self, answers, revision, complete, code):
         before = self.load()
@@ -107,8 +108,8 @@ class ReviewStoreTests(unittest.TestCase):
         old = {"OD": {"choice": "other", "note": "旧说明", "doctor_note": "旧备注", "selected_labels": ["旧标签"]},
                "OS": {"choice": "negative", "note": ""}}
         with closing(sqlite3.connect(self.database)) as db, db:
-            db.execute("INSERT INTO reviews(task_id, revision, status, answers) VALUES (?, ?, ?, ?)",
-                       (self.task["id"], 7, "done", json.dumps(old)))
+            db.execute("INSERT INTO reviews(annotator, task_id, revision, status, answers) VALUES (?, ?, ?, ?, ?)",
+                       ("医生甲", self.task["id"], 7, "done", json.dumps(old)))
         original = {"OD": {**answer(), **old["OD"]}, "OS": answer("negative")}
         self.assertEqual(self.load(), ("done", 7, original))
         with closing(sqlite3.connect(self.database)) as db:
@@ -178,6 +179,55 @@ class ReviewStoreTests(unittest.TestCase):
             db.execute("DROP TRIGGER fail_update")
         self.save(complete, 1, True)
         self.assertEqual(self.load(), ("done", 2, complete))
+
+    def test_unnamed_records_are_migrated_exactly_once_even_with_two_workers(self):
+        self.database = self.database.with_name("legacy.sqlite3")
+        rows = [
+            (self.task["id"], 3, "draft", '{"OD": {"choice":"other","note":"原说明"}}', "2026-10-02 04:21:38"),
+            ("previous-task", 6, "done", '{"OS": {"choice":"negative","doctor_note":"记录二"}}', "2026-10-06 12:05:00"),
+        ]
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("""CREATE TABLE reviews (
+                task_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, status TEXT NOT NULL,
+                answers TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+            db.executemany("INSERT INTO reviews VALUES (?, ?, ?, ?, ?)", rows)
+
+        start = Barrier(2)
+        def migrate():
+            start.wait(timeout=5)
+            init_db(self.database)
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            migrations = [workers.submit(migrate) for _ in range(2)]
+            for job in migrations:
+                job.result()
+        self.assertEqual(self.load(), ("new", 0, self.empty))
+        self.assertEqual(self.load("医生乙"), ("new", 0, self.empty))
+        self.save({"OD": answer("positive"), "OS": answer("negative")}, 0, complete=True)
+        init_db(self.database)
+        with closing(sqlite3.connect(self.database)) as db:
+            archived = db.execute("""SELECT task_id, revision, status, answers, updated_at
+                                     FROM reviews WHERE annotator = ?""", (HISTORICAL_ANNOTATOR,)).fetchall()
+            self.assertCountEqual(archived, rows)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reviews").fetchone(), (3,))
+        self.assertEqual(self.load()[:2], ("done", 1))
+        self.assertEqual(self.load("医生乙"), ("new", 0, self.empty))
+
+    def test_simultaneous_reviewers_have_separate_revisions_and_answers(self):
+        edits = {
+            "医生甲": {"OD": answer("positive"), "OS": answer("negative")},
+            "医生乙": {"OD": answer(tags=("独立草稿", "", "")), "OS": answer()},
+        }
+        start = Barrier(2)
+        def submit(name):
+            start.wait(timeout=5)
+            self.save(edits[name], 0, complete=name == "医生甲", annotator=name)
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            list(workers.map(submit, edits))
+        self.assertEqual(self.load("医生甲"), ("done", 1, edits["医生甲"]))
+        self.assertEqual(self.load("医生乙"), ("draft", 1, edits["医生乙"]))
+        self.assertEqual(self.load("新标注者"), ("new", 0, self.empty))
 
     def test_competing_windows_conflict_then_merge_after_reading_latest(self):
         edits = [{"OD": answer("positive"), "OS": answer()}, {"OD": answer(), "OS": answer("negative")}]

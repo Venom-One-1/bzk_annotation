@@ -6,13 +6,14 @@
   <meta name="theme-color" content="#123e40">
   <title>逐眼阅片 · 北自科</title>
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/annotator.js" defer></script>
   <script src="/static/download.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
-<body data-doctor="">
+<body data-campus-doctor="">
   <header class="app-bar">
     <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span><span id="reader-title">逐眼阅片</span></div>
-    <div class="dataset"><span>北自科数据集</span><strong>BZK260824</strong><a id="research-link" href="/research">标注结果</a></div>
+    <div class="dataset"><span id="current-annotator" hidden></span><span class="dataset-name">北自科数据集</span><strong>BZK260824</strong><a id="research-link" href="/research">标注结果</a></div>
   </header>
 
   <div class="workbench">

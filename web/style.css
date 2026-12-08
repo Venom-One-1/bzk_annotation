@@ -278,3 +278,30 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
   .disease-label { padding-left: 8px; }
   .viewer-bar { align-items: flex-start; flex-direction: column; padding: 7px; }
 }
+
+#current-annotator {
+  max-width: min(28vw, 18em); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; color: #f4fcf9;
+}
+#annotator-dialog {
+  width: min(25rem, calc(100% - 2rem)); padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid var(--line); border-radius: 12px; color: var(--ink);
+  background: var(--surface); box-shadow: 0 12px 48px #082a2b38;
+}
+#annotator-dialog::backdrop { background: #132c30a3; }
+#annotator-dialog form { display: grid; gap: .65rem; }
+#annotator-dialog h1 { font-size: 1.4rem; margin-bottom: .65rem; }
+#annotator-dialog label { font-weight: 600; }
+#annotator-name, #annotator-enter {
+  width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border-radius: 5px;
+}
+#annotator-name { border: 1px solid #8da9a1; color: var(--ink); background: white; }
+#annotator-error { color: #9b302c; font-size: .9rem; }
+#annotator-enter {
+  margin-top: .5rem; color: white; font-weight: 650; background: var(--teal); border: 1px solid #145f55;
+}
+#annotator-enter:disabled { opacity: .65; }
+@media (max-width: 600px) {
+  .dataset .dataset-name, .dataset strong { display: none; }
+  #current-annotator { max-width: 34vw; }
+}

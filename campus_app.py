@@ -7,6 +7,7 @@ import re
 import secrets
 import stat
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -15,6 +16,7 @@ from starlette.requests import ClientDisconnect, Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from review_app import app as reader
+from scripts.campus_account import link_expiry
 
 
 COOKIE = "__Host-bzk_session"
@@ -129,12 +131,14 @@ async def read_form(request, names):
 
 
 class CampusAccess:
-    def __init__(self, application, accounts_file, authority):
+    def __init__(self, application, accounts_file, authority, *, shared_until=None):
         self.application = application
+        self.shared_until = shared_until
         self.accounts_file = accounts_file
         self.authority = authority
         self.links_file = Path(accounts_file).with_name("links.json")
-        read_accounts(accounts_file)
+        if shared_until is None:
+            read_accounts(accounts_file)
         self.sessions = {}  # token -> (username, account digest at login, monotonic session expiry, optional link digest)
         self.failures = {}  # client address -> (attempts, window end)
         self.cleanup_at = 0
@@ -230,6 +234,13 @@ class CampusAccess:
             response = JSONResponse({"error": "请使用正式 HTTPS 阅片地址。"}, 400)
         elif method not in {"GET", "HEAD", "OPTIONS"} and request.headers.getlist("origin") != ["https://" + self.authority]:
             response = JSONResponse({"error": "请从阅片页面提交。"}, 403)
+        elif self.shared_until is not None:
+            if time.time() >= self.shared_until:
+                response = JSONResponse({"error": "本批校园网标注链接已到期。"}, 410)
+            elif path in {"/access", "/login", "/logout"}:
+                response = RedirectResponse("/#", 303)
+            else:
+                return await self.application(scope, receive, protected_send)
         elif path == "/access" and method == "GET":
             response = HTMLResponse(ACCESS_PAGE, headers={
                 "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
@@ -264,5 +275,15 @@ class CampusAccess:
         return await response(scope, receive, protected_send)
 
 
-app = CampusAccess(reader, os.environ["BZK_CAMPUS_ACCOUNTS"],
-                   os.environ.get("BZK_CAMPUS_AUTHORITY", "10.77.110.126:10089"))
+def configured_shared_expiry():
+    if os.environ.get("BZK_CAMPUS_ENTRY") != "shared":
+        return None
+    issued_at = datetime.fromisoformat(os.environ["BZK_CAMPUS_SHARED_ISSUED_AT"])
+    if issued_at.utcoffset() is None:
+        raise ValueError("共用链接的签发时间须包含时区")
+    return link_expiry(issued_at.timestamp())
+
+
+app = CampusAccess(reader, os.environ.get("BZK_CAMPUS_ACCOUNTS", Path.home() / ".config/bzk-reader/accounts.json"),
+                   os.environ.get("BZK_CAMPUS_AUTHORITY", "10.77.110.126:10089"),
+                   shared_until=configured_shared_expiry())

@@ -1,0 +1,60 @@
+英文简称,英文全称,中文名称
+AH,asteroid hyalosis,星状玻璃体变性
+BRAO,branch retinal artery occlusion,视网膜分支动脉阻塞
+BRVO,branch retinal vein occlusion,视网膜分支静脉阻塞
+CRAO,central retinal artery occlusion,视网膜中央动脉阻塞
+CRVO,central retinal vein occlusion,视网膜中央静脉阻塞
+CSC,central serous chorioretinopathy,中心性浆液性脉络膜视网膜病变
+choroidal atrophy,choroidal atrophy,脉络膜萎缩
+choroidal mass,choroidal mass,脉络膜肿块
+CNV,choroidal neovascularization,脉络膜新生血管
+choroidal thickening,choroidal thickening,脉络膜增厚
+complex post-op vitreoretinal changes,complicated postoperative vitreoretinal change,玻璃体视网膜术后复杂改变
+DR-1,diabetic retinopathy 1,糖尿病视网膜病变 1 级
+DR-2,diabetic retinopathy 2,糖尿病视网膜病变 2 级
+DR-3,diabetic retinopathy 3,糖尿病视网膜病变 3 级
+DR-4,diabetic retinopathy 4,糖尿病视网膜病变 4 级
+DCA,diffuse chorioretinal atrophy,弥漫性脉络膜视网膜萎缩
+stable DR after laser,diabetic retinopathy stable after laser,糖尿病视网膜病变激光治疗后稳定
+unstable DR after laser,diabetic retinopathy unstable after laser,糖尿病视网膜病变激光治疗后不稳定
+exudative AMD,exudative age related macular degeneration,渗出性年龄相关性黄斑变性
+air tamponade,intravitreal air tamponade treatment,玻璃体腔内空气填充术
+ION,ischemic optic neuropathy,缺血性视神经病变
+LMH,lamellar macular hole,板层黄斑裂孔
+LPC,laser photocoagulation,激光光凝术
+MA,macular atrophy,黄斑萎缩
+ME,macular edema,黄斑水肿
+ERM,macular epiretinal membrane,黄斑前膜
+macular hemorrhages,macular hemorrhages,黄斑区出血
+macular hole,macular hole,黄斑裂孔
+macular retinoschisis,macular retinoschisis,黄斑区视网膜劈裂
+mild HTR,mild hypertensive retinopathy,轻度高血压性视网膜病变
+moderate HTR,moderate hypertensive retinopathy,中度高血压性视网膜病变
+MRNF,myelinated retinal nerve fiber,视网膜有髓神经纤维
+no abnormality,no abnormality,未见异常
+non macula drusen,non macula drusen,黄斑区外玻璃膜疣
+nonexudative AMD,nonexudative age related macular degeneration,非渗出性年龄相关性黄斑变性
+optic atrophy in posterior segment,optic atrophy in posterior segment,视神经萎缩（眼后段）
+other choroidal abnormality,other choroidal abnormality,其他脉络膜异常
+other degeneration,other degeneration,其他变性
+other macular abnormality,other macular abnormality,其他黄斑区异常
+other optic nerve abnormality,other optic nerve abnormality,其他视神经异常
+other retinal abnormality,other retinal abnormality,其他视网膜异常
+other retinopathy,other retinopathy,其他视网膜病变
+other vitreous abnormality,other vitreous abnormality,其他玻璃体异常
+papilloedema,papilloedema,视乳头水肿（颅内压增高所致）
+pigment changes,pigment changes,色素改变
+retinal arteriosclerosis,retinal arteriosclerosis,视网膜动脉硬化
+RAM,retinal artery macroaneurysm,视网膜大动脉瘤
+retinal atrophy,retinal atrophy,视网膜萎缩
+RD,retinal detachment,视网膜脱离
+retinal pigment epithelial and outer retinal atrophy,retinal pigment epithelial and outer retinal atrophy,视网膜色素上皮及外层视网膜萎缩
+RP,retinitis pigmentosa,视网膜色素变性
+silicone oil filled eyes,silicone oil filled eyes,硅油填充眼
+spotty patchy lesion,spotty patchy lesion,点状或斑片状病灶
+subfoveal scar,subfoveal scar,黄斑中心凹下瘢痕
+suspected glaucoma,suspected glaucoma,可疑青光眼
+tigroid fundus,tigroid fundus,豹纹状眼底
+VMT,vitreomacular traction syndrome,玻璃体黄斑牵引综合征
+VH,vitreous hemorrhage,玻璃体积血
+vitreous opacities,vitreous opacities,玻璃体混浊

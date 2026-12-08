@@ -117,7 +117,7 @@ async function loadResults() {
   exportLink.tabIndex = -1;
 
   try {
-    const response = await fetch(endpoint('/api/research', filters), {
+    const response = await annotator.fetch(endpoint('/api/research', filters), {
       signal: request.signal, cache: 'no-store'
     });
     if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -181,7 +181,7 @@ async function downloadResults(event) {
 exportLink.addEventListener('click', downloadResults);
 byId('research-filters').addEventListener('submit', event => event.preventDefault());
 byId('research-filters').addEventListener('change', () => {
-  history.pushState(null, '', endpoint('/research', readFilters()));
+  history.pushState(history.state, '', endpoint('/research', readFilters()));
   loadResults();
 });
 byId('retry-load').addEventListener('click', loadResults);
@@ -195,5 +195,7 @@ window.addEventListener('pageshow', event => {
     loadResults();
   }
 });
-readLocation();
-loadResults();
+annotator.start().then(() => {
+  readLocation();
+  loadResults();
+});

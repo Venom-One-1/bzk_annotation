@@ -7,13 +7,14 @@
   <title>标注结果 · 逐眼阅片</title>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/research.css">
+  <script src="/static/annotator.js" defer></script>
   <script src="/static/download.js" defer></script>
   <script src="/static/research.js" defer></script>
 </head>
-<body>
+<body data-campus-doctor="">
   <header class="app-bar">
     <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span>逐眼阅片</div>
-    <div class="dataset"><span>北自科数据集</span><strong>BZK260824</strong></div>
+    <div class="dataset"><span id="current-annotator" hidden></span><span class="dataset-name">北自科数据集</span><strong>BZK260824</strong></div>
   </header>
   <main class="research">
     <div class="research-heading">

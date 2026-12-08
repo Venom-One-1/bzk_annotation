@@ -7,7 +7,7 @@ const byId = id => document.getElementById(id);
 const apiPath = id => '/api/tasks/' + encodeURIComponent(id);
 
 async function request(url, options) {
-  const response = await fetch(url, {cache: 'no-store', ...options});
+  const response = await annotator.fetch(url, {cache: 'no-store', ...options});
   if (!response.ok) {
     const error = new Error('请求失败（' + response.status + '）');
     error.status = response.status;
@@ -48,8 +48,7 @@ function packAnswers(answers) {
 }
 
 function cacheKey(ctx) {
-  const doctor = document.body.dataset.doctor;
-  return (doctor ? 'bzk-review:' + doctor + ':draft:' : 'bzk-review:draft:') + ctx.task.id;
+  return 'bzk-review-v2:' + encodeURIComponent(annotator.username) + ':' + ctx.task.id;
 }
 
 function cacheDraft(ctx) {
@@ -318,7 +317,7 @@ function updateLocation() {
   const url = new URL(location.href);
   if (state.active) url.searchParams.set('patient', state.active.task.patient_id);
   else url.searchParams.delete('patient');
-  history.replaceState(null, '', url);
+  history.replaceState(history.state, '', url);
 }
 
 async function finishTask() {
@@ -866,7 +865,7 @@ async function openResearch(event) {
   if (state.busy) return;
   setBusy(true);
   try {
-    if (!state.active || await saveDraft(state.active)) location.assign('/research');
+    if (!state.active || await saveDraft(state.active)) annotator.navigate('/research');
   } finally {
     setBusy(false);
   }
@@ -904,6 +903,7 @@ async function showResearchTask(params) {
 }
 
 async function start() {
+  await annotator.start();
   setupViewer();
   const params = new URLSearchParams(location.search);
   if (params.get('mode') === 'research') return showResearchTask(params);

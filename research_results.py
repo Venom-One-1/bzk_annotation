@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import Response
 
 
+HISTORICAL_ANNOTATOR = "历史未署名"
 STATUSES = {"new": "未标注", "draft": "标注中", "done": "已标注"}
 CHOICES = {"positive", "negative", "other", "disease_only", "unanswered", "excluded"}
 INVALID_XML_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
@@ -27,6 +28,7 @@ COLUMNS = {
     "top_date": "上排默认拍摄日期", "bottom_date": "下排默认拍摄日期",
     "bottom_frame": "下排默认原始帧号", "task_id": "任务标识",
     "disease_tag_1": "病种标签1", "disease_tag_2": "病种标签2", "disease_tag_3": "病种标签3",
+    "annotator": "标注者",
 }
 
 
@@ -63,12 +65,14 @@ def filtered_results(request):
         raise HTTPException(422, "未知的逐眼结论")
 
     state = request.app.state
+    annotator = request.scope["annotator"]
     # One SELECT gives all task statuses and answers from the same SQLite snapshot.
     uri = state.db_path.resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         reviews = {
             task_id: (status, json.loads(answers))
-            for task_id, status, answers in db.execute("SELECT task_id, status, answers FROM reviews")
+            for task_id, status, answers in db.execute(
+                "SELECT task_id, status, answers FROM reviews WHERE annotator = ?", (annotator,))
         }
     diseases = sorted({task["disease"] for task in state.catalog.values()})
     rows = []
@@ -94,14 +98,14 @@ def filtered_results(request):
             display_tags = ["ERM（macular epiretinal membrane）" if tag == "macular_epiretinal_membrane"
                             else tag for tag in tags]
             rows.append({
-                "task_id": task["id"], "number": task["number"], "patient_id": task["patient_id"],
+                "annotator": annotator, "task_id": task["id"], "number": task["number"], "patient_id": task["patient_id"],
                 "disease": disease, "eye": eye, **reference, "conclusion": conclusion,
                 "other_note": answer.get("note", "") if choice == "other" else archived_other.get("note", ""),
                 **{f"disease_tag_{i}": value for i, value in enumerate(display_tags, start=1)},
                 "doctor_note": answer.get("doctor_note", ""), "status": STATUSES[status],
                 "participation": "参与审核" if participates else "无影像、未参与审核",
             })
-    serialized = json.dumps(rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    serialized = json.dumps([annotator, rows], sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     snapshot = hashlib.sha256(serialized.encode("ascii")).hexdigest()
     return {"rows": rows, "diseases": diseases, "snapshot": snapshot}
 
