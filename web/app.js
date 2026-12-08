@@ -133,10 +133,23 @@ async function restoreDraft(ctx) {
   try {
     const pending = JSON.parse(sessionStorage.getItem(cacheKey(ctx)));
     if (!pending) return;
-    const answers = JSON.parse(pending.latest);
+    let answers = JSON.parse(pending.latest);
     const eyes = Object.keys(task.eyes);
+    const oldEyes = Object.keys(answers);
     if (!Array.isArray(pending.sent) || !Number.isInteger(pending.revision) ||
-        eyes.length !== Object.keys(answers).length || !eyes.every(eye => answers[eye])) return;
+        !eyes.every(eye => answers[eye]) || !oldEyes.every(eye => Object.hasOwn(eyeNames, eye))) return;
+    if (oldEyes.length > eyes.length) {
+      // Compare the old tab's baseline, in-flight writes and latest edit for the retained eye only.
+      const project = snapshot => {
+        const both = JSON.parse(snapshot);
+        return JSON.stringify(Object.fromEntries(eyes.map(eye => [eye, both[eye]])));
+      };
+      pending.base = project(pending.base);
+      pending.sent = pending.sent.map(project);
+      pending.latest = project(pending.latest);
+      answers = JSON.parse(pending.latest);
+      if (pending.status === 'draft' && task.status === 'new') pending.status = 'new';
+    }
     if (eyes.every(eye => !Object.hasOwn(answers[eye], 'disease_tags'))) {
       await restoreLegacyDraft(ctx, pending, answers);
       return;
@@ -926,16 +939,12 @@ async function showResearchTask(params) {
     const task = await request(apiPath(id));
     displayTask({task, selected: selectedImages(task)}, true);
     displayStatus(task.status);
-    const excluded = Object.keys(eyeNames).filter(eye => !task.eyes[eye]);
-    if (excluded.length) {
-      const note = byId('excluded-eye');
-      note.textContent = excluded.map(eye => eyeNames[eye] + ' · 无影像、未参与审核').join('，');
-      note.hidden = false;
-    }
     byId('task-detail').hidden = false;
     byId('detail-empty').hidden = true;
   } catch (error) {
-    byId('detail-empty').textContent = '无法载入此任务，请返回标注结果重新打开。';
+    byId('detail-empty').textContent = error.status === 410
+      ? '该病例已移出本批标注范围。请返回标注结果选择其他病例。'
+      : '无法载入此任务，请返回标注结果重新打开。';
   }
 }
 
@@ -964,13 +973,19 @@ async function start() {
     if (document.hidden && state.active) saveDraft(state.active);
   });
   try {
-    const data = await request('/api/tasks');
+    const patient = params.get('patient');
+    const data = await request(patient ? '/api/tasks?' + new URLSearchParams({patient}) : '/api/tasks');
     state.tasks = data.tasks;
     state.vocabulary = data.disease_suggestions ?? [];
-    const patient = new URL(location.href).searchParams.get('patient');
-    const first = state.tasks.find(task => task.patient_id === patient) || state.tasks[0];
-    state.busy = false;
+    const first = patient ? state.tasks.find(task => task.patient_id === patient) : state.tasks[0];
     renderList();
+    setBusy(false);
+    if (patient && !first) {
+      byId('detail-empty').textContent = data.requested_patient_excluded
+        ? '该病例已移出本批标注范围。请从任务列表选择其他病例。'
+        : '未找到该病例，请从任务列表选择其他病例。';
+      return;
+    }
     await switchTask(first?.id || null);
   } catch (error) {
     byId('detail-empty').textContent = '任务列表载入失败';

@@ -28,7 +28,8 @@ function readLocation() {
     select.querySelector('option[data-from-url]')?.remove();
     const value = params.get(name) || '';
     if (value && !Array.from(select.options).some(option => option.value === value)) {
-      const option = new Option(value, value);
+      const label = name === 'choice' && value === 'excluded' ? '未参与审核（旧筛选）' : value;
+      const option = new Option(label, value);
       option.dataset.fromUrl = 'true';
       select.add(option);
     }

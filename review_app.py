@@ -24,7 +24,7 @@ from starlette.staticfiles import StaticFiles
 from annotator_access import AnnotatorAccess, signing_key
 from research_results import (
     HISTORICAL_ANNOTATOR, default_sources, display_disease_tags, export_results,
-    has_disease_name, research_results,
+    has_disease_name, read_scoped_reviews, research_results, scoped_review,
 )
 
 
@@ -99,10 +99,10 @@ def read_catalog(directory):
             raise ValueError(f"逐眼影像清单眼别或关联键无效 {key}")
         rows[key] = row
 
-    catalog, files = {}, {}
+    catalog, excluded_tasks, files = {}, {}, {}
     for number, task in enumerate(manifest["tasks"], start=1):
         task_id, patient = task["task_id"], task["patient_id"]
-        if task_id in catalog or set(task["eyes"]) != set(EYES):
+        if task_id in catalog or task_id in excluded_tasks or set(task["eyes"]) != set(EYES):
             raise ValueError(f"任务重复或来源眼记录不全 {task_id}")
         eyes = {}
         research_eyes = {}
@@ -117,26 +117,36 @@ def read_catalog(directory):
                 name: prepare_slot(row, name, root, files)
                 for name in SLOT_MODALITIES
             }
+            recommended = reference.get("recommended_labels", [])
+            if row["visible"] and not valid_label_list(recommended):
+                raise ValueError(f"逐眼推荐标签无效 {task_id} {eye}")
+            # Scope follows the acquisition modality, including non-default candidates.
+            bottom = slots["bottom"]
+            oct_index = next((i for i, candidate in enumerate(bottom["candidates"])
+                              if candidate["modality"] == "OCT"), None)
+            if not slots["top"]["candidates"] or oct_index is None:
+                continue
+            if bottom["candidates"][bottom["default_index"]]["modality"] != "OCT":
+                bottom["default_index"] = oct_index
             label = display_disease(manifest["batch"], reference["qijie_label"])
-            research_eyes[eye] = {"label": label, **default_sources(row)}
-            if row["visible"]:
-                recommended = reference.get("recommended_labels", [])
-                if not valid_label_list(recommended):
-                    raise ValueError(f"逐眼推荐标签无效 {task_id} {eye}")
-                eyes[eye] = {
-                    "recommended_labels": recommended,
-                    "label": label,
-                    "note": reference_note(reference["qijie_note"]),
-                    **slots,
-                }
+            research_eyes[eye] = {"label": label, **default_sources(row, slots)}
+            eyes[eye] = {
+                "recommended_labels": recommended,
+                "label": label,
+                "note": reference_note(reference["qijie_note"]),
+                **slots,
+            }
         if not eyes:
-            raise ValueError(f"任务没有可展示眼 {task_id}")
+            excluded_tasks[task_id] = patient
+            continue
         catalog[task_id] = {"id": task_id, "number": number, "patient_id": patient,
                             "disease": display_disease(manifest["batch"], task["target_disease"]),
                             "eyes": eyes, "research_eyes": research_eyes}
     if rows:
         raise ValueError("逐眼影像清单存在没有对应任务的眼记录")
-    return catalog, files
+    eligible_eyes = {(task["patient_id"], eye) for task in catalog.values() for eye in task["eyes"]}
+    files = {key: record for key, record in files.items() if record[1][:2] in eligible_eyes}
+    return catalog, files, excluded_tasks
 
 
 def prepare_slot(row, name, root, files):
@@ -157,7 +167,7 @@ def prepare_slot(row, name, root, files):
             raise ValueError(f"无效的影像来源 {rel}")
         other_eye = "左眼" if row["eye"] == "OD" else "右眼"
         path = (root / rel).resolve(strict=True)
-        if other_eye in str(rel) or not path.is_relative_to(root) or not path.is_file():
+        if other_eye in str(rel) or not path.is_relative_to(root) or not path.is_file() or not path.stat().st_size:
             raise ValueError(f"源文件路径或眼别不匹配 {rel}")
         identity = row["patient_id"], row["eye"], modality
         image_id = hashlib.sha256(rel.as_posix().encode()).hexdigest()
@@ -196,43 +206,47 @@ def init_db(path):
             db.execute("DROP TABLE reviews_before_annotators")
 
 
-def empty_answers(task):
-    return {eye: {"choice": None, "note": "", "doctor_note": "", "selected_labels": [],
-                  "disease_tags": ["", "", ""]}
-            for eye in task["eyes"]}
-
-
 def task_by_id(request):
-    task = request.app.state.catalog.get(request.path_params["task_id"])
+    task_id = request.path_params["task_id"]
+    task = request.app.state.catalog.get(task_id)
     if task is None:
+        if task_id in request.app.state.excluded_tasks:
+            raise HTTPException(410, "该病例已移出本批标注范围")
         raise HTTPException(404, "未找到任务")
     return task
 
 
 def tasks(request):
-    with closing(sqlite3.connect(request.app.state.db_path)) as db:
-        statuses = dict(db.execute("SELECT task_id, status FROM reviews WHERE annotator = ?",
-                                   (request.scope["annotator"],)))
+    state = request.app.state
+    with closing(sqlite3.connect(state.db_path)) as db:
+        reviews = read_scoped_reviews(db, state.catalog, request.scope["annotator"])
     summaries = [
-        {**{k: task[k] for k in ("id", "number", "patient_id", "disease")}, "status": statuses.get(task["id"], "new")}
-        for task in request.app.state.catalog.values()
+        {**{k: task[k] for k in ("id", "number", "patient_id", "disease")},
+         "status": reviews.get(task["id"], ("new", {}))[0]}
+        for task in state.catalog.values()
     ]
-    vocabulary = request.app.state.disease_vocabulary
-    return JSONResponse({"tasks": summaries, "disease_vocabulary": list(vocabulary),
-                         "disease_suggestions": list(vocabulary.values())}, headers={"Cache-Control": "no-store"})
+    vocabulary = state.disease_vocabulary
+    payload = {"tasks": summaries, "disease_vocabulary": list(vocabulary), "disease_suggestions": list(vocabulary.values())}
+    patient = request.query_params.get("patient")
+    if patient is not None:
+        payload["requested_patient_excluded"] = (
+            patient in state.excluded_tasks.values() and not any(task["patient_id"] == patient for task in summaries)
+        )
+    return JSONResponse(payload, headers={"Cache-Control": "no-store"})
 
 
-def read_review(db, task, annotator):
+def stored_review(db, task, annotator):
     row = db.execute("SELECT status, revision, answers FROM reviews WHERE annotator = ? AND task_id = ?",
                      (annotator, task["id"])).fetchone()
     if row is None:
-        return "new", 0, empty_answers(task)
-    answers = json.loads(row[2])
-    for answer in answers.values():
-        answer.setdefault("doctor_note", "")
-        answer.setdefault("selected_labels", [])
-        answer.setdefault("disease_tags", ["", "", ""])
-    return row[0], row[1], answers
+        return "new", 0, {}
+    return row[0], row[1], json.loads(row[2])
+
+
+def read_review(db, task, annotator):
+    stored_status, revision, stored_answers = stored_review(db, task, annotator)
+    status, answers = scoped_review(task, stored_status, stored_answers)
+    return status, revision, answers
 
 
 def task_detail(request):
@@ -288,7 +302,8 @@ def validate_review(body, task):
 def write_review(path, task, body, annotator):
     with closing(sqlite3.connect(path, timeout=10)) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        status, revision, old_answers = read_review(db, task, annotator)
+        stored_status, revision, stored_answers = stored_review(db, task, annotator)
+        status, old_answers = scoped_review(task, stored_status, stored_answers)
         if revision != body["revision"]:
             raise HTTPException(409, "标注已在其他页面更新，请重新载入任务")
         answers = {}
@@ -325,10 +340,12 @@ def write_review(path, task, body, annotator):
             next_status = "new"
         if status != next_status or answers != old_answers:
             revision += 1
+            # A previous version may have saved the other eye; retain its exact payload.
+            stored_answers.update(answers)
             db.execute("""INSERT INTO reviews(annotator, task_id, revision, status, answers) VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(annotator, task_id) DO UPDATE SET revision=excluded.revision, status=excluded.status,
                     answers=excluded.answers, updated_at=CURRENT_TIMESTAMP""",
-                (annotator, task["id"], revision, next_status, json.dumps(answers, ensure_ascii=False)))
+                (annotator, task["id"], revision, next_status, json.dumps(stored_answers, ensure_ascii=False)))
         return {"status": next_status, "revision": revision}
 
 
@@ -391,7 +408,7 @@ def create_app():
     @asynccontextmanager
     async def lifespan(app):
         directory = Path(os.environ.get("BZK_MANIFEST_DIR", PROJECT / "data" / "BZK260824"))
-        app.state.catalog, app.state.files = read_catalog(directory)
+        app.state.catalog, app.state.files, app.state.excluded_tasks = read_catalog(directory)
         app.state.disease_vocabulary = read_disease_vocabulary(PROJECT / "docs" / "concepts.linyan59.en.txt")
         app.state.db_path = Path(os.environ.get("BZK_REVIEW_DB", PROJECT / ".local" / "reviews.sqlite3"))
         init_db(app.state.db_path)

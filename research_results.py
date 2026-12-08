@@ -1,4 +1,4 @@
-"""Read-only research results and Excel export, one row per source eye."""
+"""Read-only research results and Excel export, one row per eligible eye."""
 
 import hashlib
 import io
@@ -32,26 +32,41 @@ COLUMNS = {
 }
 
 
-def default_sources(eye):
-    result = {"bottom_frame": None}
+def default_sources(eye, slots):
+    result = {}
     for name in ("top", "bottom"):
-        slot = eye[name]
-        if slot["status"] == "available":
-            image = slot["candidates"][slot["default_index"]]
-            result[f"{name}_source"] = MODALITIES[image["modality"]]
-            result[f"{name}_path"] = image["path"]
-            result[f"{name}_date"] = image["capture_date"] or ""
-            if name == "bottom":
-                result["bottom_frame"] = image["frame_index"]
-        else:
-            result[f"{name}_source"] = slot["missing_reason"] or ""
-            result[f"{name}_path"] = ""
-            result[f"{name}_date"] = ""
+        image = eye[name]["candidates"][slots[name]["default_index"]]
+        result[f"{name}_source"] = MODALITIES[image["modality"]]
+        result[f"{name}_path"] = image["path"]
+        result[f"{name}_date"] = image["capture_date"] or ""
+        if name == "bottom":
+            result["bottom_frame"] = image["frame_index"]
     return result
 
 
 def has_disease_name(answer):
     return any(re.search(r"[^\s\ufeff]", tag) for tag in answer.get("disease_tags", ()))
+
+
+def scoped_review(task, stored_status, stored_answers):
+    """Project stored answers and progress onto the eyes that are still eligible."""
+    answers = {
+        eye: {"choice": None, "note": "", "doctor_note": "", "selected_labels": [],
+              "disease_tags": ["", "", ""], **stored_answers.get(eye, {})}
+        for eye in task["eyes"]
+    }
+    if stored_answers.keys() - answers.keys() and not any(
+        a["choice"] or has_disease_name(a) or a["note"].strip() or a["doctor_note"].strip() or a["selected_labels"]
+        for a in answers.values()
+    ):
+        return "new", answers
+    return stored_status, answers
+
+
+def read_scoped_reviews(db, catalog, annotator):
+    rows = db.execute("SELECT task_id, status, answers FROM reviews WHERE annotator = ?", (annotator,))
+    return {task_id: scoped_review(catalog[task_id], status, json.loads(answers))
+            for task_id, status, answers in rows if task_id in catalog}
 
 
 def display_disease_tags(vocabulary, tags):
@@ -73,11 +88,7 @@ def filtered_results(request):
     # One SELECT gives all task statuses and answers from the same SQLite snapshot.
     uri = state.db_path.resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
-        reviews = {
-            task_id: (status, json.loads(answers))
-            for task_id, status, answers in db.execute(
-                "SELECT task_id, status, answers FROM reviews WHERE annotator = ?", (annotator,))
-        }
+        reviews = read_scoped_reviews(db, state.catalog, annotator)
     diseases = sorted({task["disease"] for task in state.catalog.values()})
     rows = []
     for task in state.catalog.values():
@@ -86,13 +97,10 @@ def filtered_results(request):
         if (disease_filter and disease != disease_filter) or (status_filter and status != status_filter):
             continue
         for eye, reference in task["research_eyes"].items():
-            participates = eye in task["eyes"]
-            answer = answers.get(eye, {}) if participates else {}
+            answer = answers.get(eye, {})
             tags = answer.get("disease_tags", ["", "", ""])
             choice = answer.get("choice")
-            if not participates:
-                choice = "excluded"
-            elif not choice:
+            if not choice:
                 choice = "disease_only" if has_disease_name(answer) else "unanswered"
             if choice_filter and choice_filter != choice:
                 continue
@@ -106,7 +114,7 @@ def filtered_results(request):
                 "other_note": answer.get("note", "") if choice == "other" else archived_other.get("note", ""),
                 **{f"disease_tag_{i}": value for i, value in enumerate(display_tags, start=1)},
                 "doctor_note": answer.get("doctor_note", ""), "status": STATUSES[status],
-                "participation": "参与审核" if participates else "无影像、未参与审核",
+                "participation": "参与审核",
             })
     serialized = json.dumps([annotator, rows], sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     snapshot = hashlib.sha256(serialized.encode("ascii")).hexdigest()

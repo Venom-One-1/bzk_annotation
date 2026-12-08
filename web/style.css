@@ -48,7 +48,6 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 .review-mode .sidebar, .review-mode .task-actions { display: none; }
 .review-mode .workbench { display: block; }
 .review-mode .reading-room { height: 100%; max-width: 1700px; margin: auto; }
-#excluded-eye { margin: 0 0 12px; font-size: 14px; color: var(--secondary); }
 .review-summary { display: grid; align-content: start; gap: 4px; padding: 10px 13px; border-bottom: 1px solid var(--line); font-size: 14px; }
 .review-summary div { display: grid; grid-template-columns: 6em minmax(0,1fr); gap: 8px; }
 .review-summary dt { color: var(--secondary); }

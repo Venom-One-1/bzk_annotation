@@ -12,7 +12,7 @@ from threading import Barrier
 
 from starlette.exceptions import HTTPException
 
-from research_results import HISTORICAL_ANNOTATOR, display_disease_tags
+from research_results import HISTORICAL_ANNOTATOR, display_disease_tags, read_scoped_reviews
 from review_app import display_disease, init_db, read_disease_vocabulary, read_review, validate_review, write_review
 
 
@@ -157,6 +157,57 @@ class ReviewStoreTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assert_rejected({**self.empty, "OD": {"choice": None, "note": "", "selected_labels": value}},
                                      0, False, 422)
+
+    def test_old_draft_on_removed_eye_is_new_and_preserved_across_scoped_saves(self):
+        del self.task["eyes"]["OS"]
+        excluded = {"choice": "other", "note": "历史眼说明", "doctor_note": "历史自由文本",
+                    "selected_labels": ["原推荐"], "disease_tags": ["旧病种", "", ""]}
+        snapshot = {"OD": {"choice": None, "note": ""}, "OS": excluded}
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.executemany("INSERT INTO reviews(annotator, task_id, revision, status, answers) VALUES (?, ?, ?, ?, ?)",
+                           [(name, task_id, 3, "draft", json.dumps(snapshot)) for name, task_id in
+                            (("医生甲", self.task["id"]), ("医生乙", self.task["id"]), ("医生甲", "整例排除"))])
+        visible = {"OD": answer()}
+        self.assertEqual(self.load(), ("new", 3, visible))
+        self.assertEqual(self.save(visible, 3), {"revision": 3, "status": "new"})
+        self.assert_rejected(snapshot, 3, False, 422)  # Stale tab still submits two eyes.
+        self.assert_rejected(visible, 3, True, 422)
+        with closing(sqlite3.connect(self.database)) as db:
+            self.assertEqual(read_scoped_reviews(db, {self.task["id"]: self.task}, "医生甲"),
+                             {self.task["id"]: ("new", visible)})
+            self.assertEqual(db.execute("SELECT DISTINCT answers FROM reviews").fetchall(), [(json.dumps(snapshot),)])
+
+        active = {"OD": answer(tags=("", "新范围内填写", ""))}
+        self.save(active, 3)
+        self.assertEqual(self.load(), ("draft", 4, active))
+        self.assert_rejected(visible, 3, False, 409)  # Older scoped tab cannot overwrite the new revision.
+        self.save(active, 4, True)
+        self.assertEqual(self.load(), ("done", 5, active))
+        self.assertEqual(self.load("医生乙"), ("new", 3, visible))
+        with closing(sqlite3.connect(self.database)) as db:
+            self.assertEqual(read_scoped_reviews(db, {self.task["id"]: self.task}, "医生甲"),
+                             {self.task["id"]: ("done", active)})
+            rows = db.execute("SELECT annotator, task_id, status, revision, answers FROM reviews").fetchall()
+        self.assertEqual(len(rows), 3)
+        for name, task_id, status, revision, raw in rows:
+            if (name, task_id) == ("医生甲", self.task["id"]):
+                self.assertEqual((status, revision, json.loads(raw)), ("done", 5, {**active, "OS": excluded}))
+            else:
+                self.assertEqual((status, revision, raw), ("draft", 3, json.dumps(snapshot)))
+
+    def test_retained_left_eye_draft_requires_explicit_confirmation(self):
+        previous = {"OD": answer("negative"), "OS": answer("positive")}
+        self.save(previous, 0)
+        del self.task["eyes"]["OD"]
+        visible = {"OS": previous["OS"]}
+        self.assertEqual(self.load(), ("draft", 1, visible))
+        self.save(visible, 1, complete=True)
+        self.assertEqual(self.load(), ("done", 2, visible))
+        self.save({"OS": answer()}, 2)
+        self.assertEqual(self.load(), ("new", 3, {"OS": answer()}))
+        with closing(sqlite3.connect(self.database)) as db:
+            saved = json.loads(db.execute("SELECT answers FROM reviews").fetchone()[0])
+            self.assertEqual(saved, {"OD": previous["OD"], "OS": answer()})
 
     def test_single_visible_eye_and_choice_validation(self):
         del self.task["eyes"]["OS"]
