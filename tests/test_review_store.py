@@ -15,8 +15,8 @@ from starlette.exceptions import HTTPException
 from review_app import display_disease, init_db, read_review, validate_review, write_review
 
 
-def answer(choice=None, note="", doctor_note=""):
-    return {"choice": choice, "note": note, "doctor_note": doctor_note}
+def answer(choice=None, tags=("", "", "")):
+    return {"choice": choice, "note": "", "doctor_note": "", "selected_labels": [], "disease_tags": list(tags)}
 
 
 class DiseaseDisplayTests(unittest.TestCase):
@@ -74,62 +74,82 @@ class ReviewStoreTests(unittest.TestCase):
         self.assertEqual(self.load(), ("new", 2, self.empty))
         self.assertEqual(self.task["eyes"], original)
 
-    def test_other_requires_nonblank_text_to_complete_but_saves_partial_draft(self):
-        for revision, note in enumerate(("", " \t　")):
-            draft = {"OD": answer("positive"), "OS": answer("other", note)}
-            self.save(draft, revision)
-            self.assertEqual(self.load(), ("draft", revision + 1, draft))
-            self.assert_rejected(draft, revision + 1, True, 422)
-
-        complete = {"OD": answer("positive"), "OS": answer("other", "未见异常")}
-        self.save(complete, 2, True)
-        self.assertEqual(self.load(), ("done", 3, complete))
-        self.save(complete, 3)
-        self.assertEqual(self.load(), ("done", 3, complete))
-        self.save({"OD": answer("negative"), "OS": answer("other", "黄斑前膜")}, 3)
-        self.assertEqual(self.load()[:2], ("draft", 4))
-
-    def test_doctor_notes_are_independent_of_choice_and_other_explanation(self):
-        original = deepcopy(self.task["eyes"])
-        draft = {"OD": answer(doctor_note="右眼备注"), "OS": answer(doctor_note="左眼备注")}
+    def test_blank_choice_can_complete_only_with_disease_in_same_eye(self):
+        draft = {"OD": answer("positive"), "OS": answer(tags=("  ", "　", "\ufeff"))}
         self.save(draft, 0)
-        self.assertEqual(self.load(), ("draft", 1, draft))
         self.assert_rejected(draft, 1, True, 422)
-
-        draft["OD"]["choice"] = "other"
-        draft["OS"]["choice"] = "negative"
-        self.assert_rejected(draft, 1, True, 422)
-        draft["OD"]["note"] = "未见异常"
+        # No vocabulary selection is required to save a name in the last slot.
+        draft["OS"]["disease_tags"][2] = "词表外病种"
         self.save(draft, 1, True)
         self.assertEqual(self.load(), ("done", 2, draft))
-        draft["OD"] = answer("positive", doctor_note="右眼备注")
+        draft["OS"]["disease_tags"][2] = ""
+        self.assert_rejected(draft, 2, True, 422)
         self.save(draft, 2)
         self.assertEqual(self.load(), ("draft", 3, draft))
-        self.assertEqual(self.task["eyes"], original)
-        self.assert_rejected({**draft, "OD": answer("positive", doctor_note=None)}, 3, False, 422)
-        self.save(self.empty, 3)
-        self.assertEqual(self.load(), ("new", 4, self.empty))
 
-    def test_legacy_rows_and_clients_preserve_existing_doctor_notes(self):
-        legacy = {"OD": {"choice": "positive", "note": ""}, "OS": {"choice": "negative", "note": ""}}
+    def test_three_slots_survive_choice_changes_and_legacy_saves(self):
+        draft = {"OD": answer(tags=("macular_epiretinal_membrane", "", "手输一")), "OS": answer("negative")}
+        self.save(draft, 0)
+        self.assertEqual(self.load(), ("draft", 1, draft))
+        for revision, choice in enumerate(("negative", "positive", None), 1):
+            self.save({"OD": {"choice": choice, "note": ""}, "OS": {"choice": "negative", "note": ""}}, revision)
+            draft["OD"]["choice"] = choice
+            self.assertEqual(self.load(), ("draft", revision + 1, draft))
+
+    def test_only_three_single_line_strings_are_accepted(self):
+        for tags in ([], ["甲", "乙"], ["甲", "乙", "", "丙"], None, {}, "甲",
+                     ["", False, ""], ["", "a\nb", ""], ["", "a\rb", ""], ["", "a\u2028b", ""]):
+            with self.subTest(tags=tags):
+                self.assert_rejected({**self.empty, "OD": {"choice": None, "disease_tags": tags}}, 0, False, 422)
+        self.assert_rejected({**self.empty, "OD": answer("other")}, 0, False, 422)
+
+    def test_existing_review_and_history_survive_new_edits(self):
+        old = {"OD": {"choice": "other", "note": "旧说明", "doctor_note": "旧备注", "selected_labels": ["旧标签"]},
+               "OS": {"choice": "negative", "note": ""}}
         with closing(sqlite3.connect(self.database)) as db, db:
             db.execute("INSERT INTO reviews(task_id, revision, status, answers) VALUES (?, ?, ?, ?)",
-                       (self.task["id"], 7, "done", json.dumps(legacy)))
-        original = {"OD": answer("positive"), "OS": answer("negative")}
+                       (self.task["id"], 7, "done", json.dumps(old)))
+        original = {"OD": {**answer(), **old["OD"]}, "OS": answer("negative")}
         self.assertEqual(self.load(), ("done", 7, original))
-        self.save(legacy, 7, True)
-        self.assertEqual(self.load(), ("done", 7, original))
+        with closing(sqlite3.connect(self.database)) as db:
+            self.assertEqual(json.loads(db.execute("SELECT answers FROM reviews").fetchone()[0]), old)
 
-        original["OD"]["doctor_note"] = "留给右眼"
-        original["OS"]["doctor_note"] = "留给左眼"
-        self.save(original, 7, True)
-        legacy["OD"]["choice"] = "negative"
-        self.assert_rejected(legacy, 7, False, 409)
-        self.save(legacy, 8)
-        original["OD"]["choice"] = "negative"
-        self.assertEqual(self.load(), ("draft", 9, original))
-        self.save({**legacy, "OD": answer("negative", doctor_note="")}, 9, True)
-        self.assertEqual(self.load(), ("done", 10, {"OD": answer("negative"), "OS": original["OS"]}))
+        # Old notes/labels do not satisfy a new blank choice. Modern clients can
+        # submit only editable fields; stale echoes of historic fields are ignored.
+        fresh = {"OD": {"choice": None, "disease_tags": ["", "", ""]}, "OS": {"choice": "negative", "disease_tags": ["", "", ""]}}
+        self.assert_rejected(fresh, 7, True, 422)
+        fresh["OD"].update(disease_tags=["", "手输名称", ""], doctor_note="", selected_labels=[])
+        self.save(fresh, 7, True)
+        updated = {"OD": {**answer(tags=("", "手输名称", "")), "doctor_note": "旧备注",
+                          "selected_labels": ["旧标签"], "legacy_other": {"choice": "other", "note": "旧说明"}},
+                   "OS": answer("negative")}
+        self.assertEqual(self.load(), ("done", 8, updated))
+        self.assert_rejected(old, 7, False, 409)
+        self.assert_rejected(old, 8, False, 409)
+        self.save(updated, 8, True)
+        self.assertEqual(self.load(), ("done", 8, updated))
+
+    def test_pending_legacy_draft_retains_old_fields_but_cannot_complete(self):
+        self.task["eyes"]["OD"]["recommended_labels"] = ["原推荐"]
+        draft = {"OD": {"choice": "other", "note": "旧说明", "doctor_note": "旧备注", "selected_labels": ["原推荐"]},
+                 "OS": {"choice": "positive", "note": ""}}
+        self.save(draft, 0)
+        self.assertEqual(self.load()[2]["OD"], {**answer(), **draft["OD"]})
+        self.assert_rejected(draft, 1, True, 422)
+        # No edits to old fields can remove new slots. Omitted old notes are
+        # also preserved by older clients which predate doctor_note.
+        legacy = {"OD": {"choice": "positive", "note": ""}, "OS": draft["OS"]}
+        self.save(legacy, 1, True)
+        od = self.load()[2]["OD"]
+        self.assertEqual(od["legacy_other"], {"choice": "other", "note": "旧说明"})
+        self.assertEqual((od["doctor_note"], od["selected_labels"]), ("旧备注", ["原推荐"]))
+
+    def test_invalid_legacy_labels_leave_storage_unchanged(self):
+        self.task["eyes"]["OS"]["recommended_labels"] = ["左眼测试"]
+        for value in (None, "右眼测试", ["左眼测试"], [""], ["  "], ["乙", "乙"], [{}]):
+            with self.subTest(value=value):
+                self.assert_rejected({**self.empty, "OD": {"choice": None, "note": "", "selected_labels": value}},
+                                     0, False, 422)
 
     def test_single_visible_eye_and_choice_validation(self):
         del self.task["eyes"]["OS"]
@@ -138,9 +158,9 @@ class ReviewStoreTests(unittest.TestCase):
         self.assert_rejected({"OD": answer("negative"), "OS": answer("positive")}, 0, True, 422)
         self.assert_rejected({}, 0, True, 422)
         self.assert_rejected({"OD": answer("无法判断")}, 0, True, 422)
-        self.assert_rejected({"OD": answer("positive", "未见异常")}, 0, True, 422)
+        self.assert_rejected({"OD": answer()}, 0, True, 422)
 
-        complete = {"OD": answer("negative")}
+        complete = {"OD": answer(tags=("", "手输名称", ""))}
         self.save(complete, 0, True)
         self.assertEqual(self.load(), ("done", 1, complete))
 

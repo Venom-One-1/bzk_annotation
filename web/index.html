@@ -48,7 +48,7 @@
         <div class="task-heading">
           <div class="task-identity">
             <div class="task-kicker"><span>任务 <b id="task-number"></b></span><span id="task-status" class="state-label"></span><span id="readonly-label" hidden>只读</span></div>
-            <div class="patient-line"><h1 id="patient-id"></h1><span class="disease-label">患者级标签 <strong id="target-disease"></strong></span></div>
+            <div class="patient-line"><h1 id="patient-id"></h1><strong class="disease-label" id="target-disease"></strong></div>
           </div>
           <div class="task-actions">
             <div class="task-buttons">
@@ -76,6 +76,27 @@
       <header class="eye-heading">
         <span class="eye-mark" aria-hidden="true"></span><h2 class="eye-title"></h2><span class="eye-code" hidden></span>
       </header>
+      <fieldset class="assessment">
+        <legend>人工核验</legend>
+        <div class="disease-choices">
+          <button type="button" class="choice-label" value="positive" aria-pressed="false">阳性</button>
+          <button type="button" class="choice-label" value="negative" aria-pressed="false">阴性</button>
+        </div>
+        <p class="doctor-note-title">医生备注<span class="doctor-note-condition"></span></p>
+        <div class="disease-tag-fields" role="group" aria-label="医生备注"></div>
+      </fieldset>
+      <div class="image-slots"></div>
+    </article>
+  </template>
+
+  <template id="disease-tag-template">
+    <div class="disease-tag-slot">
+      <input class="disease-tag" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+      <ul class="disease-suggestions" role="listbox" hidden></ul>
+    </div>
+  </template>
+
+  <template id="research-reference-template">
       <section class="reference" aria-label="魏奇杰的初步标注与备注（只读）">
         <p class="reference-hint">以下初步标注和备注由魏奇杰提供，并非金标准，仅供参考</p>
         <dl class="reference-fields">
@@ -83,25 +104,16 @@
           <div class="reference-note-row"><dt>备注</dt><dd class="reference-note"></dd></div>
         </dl>
       </section>
-      <fieldset class="assessment">
-        <legend>医生标注</legend>
-        <div class="choices">
-          <label><input type="radio" value="positive"><span class="choice-label">阳性</span></label>
-          <label><input type="radio" value="negative"><span class="choice-label">阴性</span></label>
-          <label><input type="radio" value="other"><span class="choice-label">其他</span></label>
-        </div>
-        <label class="doctor-note-entry"><span>医生备注（选填）</span><textarea class="doctor-note" rows="2"></textarea></label>
-        <label class="other-row" hidden><span>其他说明 <b>必填</b></span><textarea class="other-note" rows="2" placeholder="填写未见异常或具体病种"></textarea></label>
-      </fieldset>
-      <div class="image-slots"></div>
-    </article>
   </template>
 
   <template id="review-summary-template">
-    <dl class="review-summary" aria-label="已保存的医生标注">
+    <dl class="review-summary" aria-label="已保存的人工核验结果">
       <div><dt>医生结论</dt><dd class="review-conclusion"></dd></div>
-      <div><dt>其他说明</dt><dd class="review-other-note"></dd></div>
-      <div><dt>医生备注</dt><dd class="review-doctor-note"></dd></div>
+      <div><dt>医生备注</dt><dd class="review-disease-tags"></dd></div>
+      <div hidden><dt>历史结论</dt><dd class="review-legacy-choice"></dd></div>
+      <div hidden><dt>历史其他说明</dt><dd class="review-other-note"></dd></div>
+      <div hidden><dt>历史医生备注</dt><dd class="review-doctor-note"></dd></div>
+      <div hidden><dt>历史 AI 标签</dt><dd class="review-selected-labels"></dd></div>
     </dl>
   </template>
 

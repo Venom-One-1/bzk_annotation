@@ -19,7 +19,7 @@ from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Respon
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from research_results import default_sources, export_results, research_results
+from research_results import default_sources, export_results, has_disease_name, research_results
 
 
 PROJECT = Path(__file__).resolve().parent
@@ -40,6 +40,12 @@ def display_disease(batch, text):
     if batch == "BZK260824":
         return re.sub(r"(?<![A-Za-z0-9_-])CNV(?![A-Za-z0-9_-])", "PM-CNV", text)
     return text
+
+
+def valid_label_list(labels):
+    return (isinstance(labels, list)
+            and all(isinstance(label, str) and label.strip() for label in labels)
+            and len(set(labels)) == len(labels))
 
 
 def read_catalog(directory):
@@ -79,7 +85,11 @@ def read_catalog(directory):
             label = display_disease(manifest["batch"], reference["qijie_label"])
             research_eyes[eye] = {"label": label, **default_sources(row)}
             if row["visible"]:
+                recommended = reference.get("recommended_labels", [])
+                if not valid_label_list(recommended):
+                    raise ValueError(f"逐眼推荐标签无效 {task_id} {eye}")
                 eyes[eye] = {
+                    "recommended_labels": recommended,
                     "label": label,
                     "note": reference_note(reference["qijie_note"]),
                     **slots,
@@ -140,7 +150,9 @@ def init_db(path):
 
 
 def empty_answers(task):
-    return {eye: {"choice": None, "note": "", "doctor_note": ""} for eye in task["eyes"]}
+    return {eye: {"choice": None, "note": "", "doctor_note": "", "selected_labels": [],
+                  "disease_tags": ["", "", ""]}
+            for eye in task["eyes"]}
 
 
 def task_by_id(request):
@@ -157,7 +169,8 @@ def tasks(request):
         {**{k: task[k] for k in ("id", "number", "patient_id", "disease")}, "status": statuses.get(task["id"], "new")}
         for task in request.app.state.catalog.values()
     ]
-    return JSONResponse({"tasks": summaries}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"tasks": summaries, "disease_vocabulary": request.app.state.disease_vocabulary},
+                        headers={"Cache-Control": "no-store"})
 
 
 def read_review(db, task):
@@ -167,6 +180,8 @@ def read_review(db, task):
     answers = json.loads(row[2])
     for answer in answers.values():
         answer.setdefault("doctor_note", "")
+        answer.setdefault("selected_labels", [])
+        answer.setdefault("disease_tags", ["", "", ""])
     return row[0], row[1], answers
 
 
@@ -188,17 +203,32 @@ def validate_review(body, task):
     if not isinstance(answers, dict) or set(answers) != set(task["eyes"]):
         raise HTTPException(422, "请为且仅为当前展示眼提交记录")
     for eye, answer in answers.items():
-        if not isinstance(answer, dict) or set(answer) not in ({"choice", "note"}, {"choice", "note", "doctor_note"}):
+        if not isinstance(answer, dict) or "choice" not in answer:
+            raise HTTPException(422, f"{eye} 的标注格式不正确")
+        choice = answer["choice"]
+        legacy_fields = {"choice", "note", "doctor_note", "selected_labels"}
+        if "disease_tags" in answer:
+            # Clients may echo read-only legacy fields from task_detail. Only the
+            # current choice and the three text slots are writable in this format.
+            if answer.keys() - (legacy_fields | {"disease_tags", "legacy_other"}):
+                raise HTTPException(422, f"{eye} 的标注格式不正确")
+            if choice not in (None, "positive", "negative"):
+                raise HTTPException(422, f"{eye} 的选择无效")
+            tags = answer["disease_tags"]
+            if (not isinstance(tags, list) or len(tags) != 3
+                    or any(not isinstance(tag, str) or re.search(r"[\r\n\v\f\x85\u2028\u2029]", tag)
+                           for tag in tags)):
+                raise HTTPException(422, f"{eye} 的三个病种输入框必须分别为单行文本")
+            continue
+        # An open tab can still have an unsent draft from the previous interface.
+        if answer.keys() - legacy_fields or not isinstance(answer.get("note"), str):
             raise HTTPException(422, f"{eye} 的标注格式不正确")
         if not isinstance(answer.get("doctor_note", ""), str):
             raise HTTPException(422, f"{eye} 的医生备注必须是文本")
-        choice, note = answer["choice"], answer["note"]
-        if choice not in (None, "positive", "negative", "other") or not isinstance(note, str):
+        if not valid_label_list(answer.get("selected_labels", [])):
+            raise HTTPException(422, f"{eye} 的已选标签必须是不重复的非空文本列表")
+        if choice not in (None, "positive", "negative", "other") or (choice != "other" and answer["note"]):
             raise HTTPException(422, f"{eye} 的选择或说明无效")
-        if choice != "other" and note:
-            raise HTTPException(422, f"{eye} 仅在选择其他时填写说明")
-        if body["complete"] and (choice is None or (choice == "other" and not note.strip())):
-            raise HTTPException(422, f"请填写完整的 {eye} 标注")
 
 
 def write_review(path, task, body):
@@ -207,16 +237,35 @@ def write_review(path, task, body):
         status, revision, old_answers = read_review(db, task)
         if revision != body["revision"]:
             raise HTTPException(409, "标注已在其他页面更新，请重新载入任务")
-        # Older clients omit doctor_note. Preserve it under the same revision lock.
-        answers = {
-            eye: {"doctor_note": old_answers[eye]["doctor_note"], **answer}
-            for eye, answer in body["answers"].items()
-        }
+        answers = {}
+        for eye, incoming in body["answers"].items():
+            previous = old_answers[eye]
+            if "disease_tags" in incoming:
+                answer = {**previous, "choice": incoming["choice"], "disease_tags": incoming["disease_tags"]}
+            else:
+                # Preserve slots omitted by older clients. The revision check above
+                # also protects against a pending legacy tab overwriting newer edits.
+                answer = {**previous, **incoming}
+                if "legacy_other" in previous and incoming["choice"] == "other":
+                    raise HTTPException(409, "标注界面已更新，请刷新后继续")
+                allowed = set(task["eyes"][eye].get("recommended_labels", [])) | set(previous["selected_labels"])
+                if not allowed.issuperset(answer["selected_labels"]):
+                    raise HTTPException(422, f"{eye} 的已选标签包含该眼没有的推荐标签")
+            if previous["choice"] == "other" and incoming["choice"] != "other":
+                answer["legacy_other"] = {"choice": "other", "note": previous["note"]}
+                answer["note"] = ""
+            if body["complete"] and (answer["choice"] == "other" or
+                                     (answer["choice"] is None and not has_disease_name(answer))):
+                raise HTTPException(422, f"请为 {eye} 选择阳性或阴性，或在医生备注中填写病种")
+            answers[eye] = answer
         if body["complete"]:
             next_status = "done"
         elif answers == old_answers:
             next_status = status
-        elif any(a["choice"] is not None or a["doctor_note"].strip() for a in answers.values()):
+        elif any(a["choice"] is not None or has_disease_name(a) for a in answers.values()):
+            next_status = "draft"
+        elif any("disease_tags" not in body["answers"][eye] and (a["doctor_note"].strip() or a["selected_labels"])
+                 for eye, a in answers.items()):
             next_status = "draft"
         else:
             next_status = "new"
@@ -294,6 +343,10 @@ def create_app():
     async def lifespan(app):
         directory = Path(os.environ.get("BZK_MANIFEST_DIR", PROJECT / "data" / "BZK260824"))
         app.state.catalog, app.state.files = read_catalog(directory)
+        vocabulary = (PROJECT / "docs" / "concepts.linyan59.txt").read_text(encoding="utf-8").splitlines()
+        if not vocabulary or not valid_label_list(vocabulary):
+            raise ValueError("病种补全词表为空或含有无效词条")
+        app.state.disease_vocabulary = vocabulary
         app.state.db_path = Path(os.environ.get("BZK_REVIEW_DB", PROJECT / ".local" / "reviews.sqlite3"))
         init_db(app.state.db_path)
         yield

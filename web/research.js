@@ -68,7 +68,10 @@ function renderRow(data, filters) {
   participation.hidden = !excluded;
 
   put('.other-note-text', data.other_note || '');
+  const tags = [data.disease_tag_1, data.disease_tag_2, data.disease_tag_3].filter(name => name?.trim());
+  put('.disease-tag-text', tags.join('\n'));
   put('.doctor-note-text', data.doctor_note || '');
+  element('.doctor-note-text').hidden = tags.length > 0 && !data.doctor_note;
 
   element('.source-trace').hidden = excluded;
   element('.no-images').hidden = !excluded;

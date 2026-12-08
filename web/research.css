@@ -53,6 +53,7 @@ a:focus-visible, .table-scroll:focus-visible { outline: 3px solid #288d81; outli
 .patient-id { display: block; font: 600 14px/1.55 var(--mono); letter-spacing: -.045em; }
 .eye-identity { display: block; color: var(--secondary); font-size: 12px; }
 .conclusion:not(.muted) { font-weight: 600; }
+.disease-tag-text:not(:empty) { display: block; white-space: pre-line; }
 .initial-label, .conclusion, .other-note-text, .doctor-note-text { white-space: pre-wrap; }
 .participation, .muted, .no-images { color: var(--secondary); }
 .other-note-text:empty::after, .doctor-note-text:empty::after { content: "—"; color: var(--muted); }

@@ -2,7 +2,7 @@
 
 const statusNames = {new: '未标注', draft: '标注中', done: '已标注'};
 const eyeNames = {OD: '右眼（OD）', OS: '左眼（OS）'};
-const state = {tasks: [], active: null, busy: true, filter: 'all'};
+const state = {tasks: [], vocabulary: [], active: null, busy: true, filter: 'all'};
 const byId = id => document.getElementById(id);
 const apiPath = id => '/api/tasks/' + encodeURIComponent(id);
 
@@ -28,10 +28,10 @@ function selectedImages(task) {
   return selected;
 }
 
-function makeSession(task) {
+async function makeSession(task) {
   const ctx = {task, selected: selectedImages(task), version: 0, saved: 0, timer: null, saving: null, conflict: false, error: '',
     confirmed: packAnswers(task.answers), sent: [], recovery: ''};
-  restoreDraft(ctx);
+  await restoreDraft(ctx);
   return ctx;
 }
 
@@ -39,9 +39,12 @@ function makeSession(task) {
 function packAnswers(answers) {
   const normalized = {};
   for (const [eye, answer] of Object.entries(answers)) {
-    normalized[eye] = {doctor_note: '', ...answer};
+    normalized[eye] = {
+      choice: answer.choice === 'other' ? null : answer.choice,
+      disease_tags: answer.disease_tags || ['', '', '']
+    };
   }
-  return JSON.stringify(normalized, ['OD', 'OS', 'choice', 'note', 'doctor_note']);
+  return JSON.stringify(normalized, ['OD', 'OS', 'choice', 'disease_tags']);
 }
 
 function cacheKey(ctx) {
@@ -67,26 +70,83 @@ function knownWrite(server, revision, sent) {
   return sent.includes(packAnswers(server.answers));
 }
 
-function restoreDraft(ctx) {
+function describeDraft(ctx, answers) {
+  const labels = {positive: ctx.task.disease + '阳性', negative: ctx.task.disease + '阴性', other: '其他'};
+  return Object.entries(answers).map(([eye, a]) => {
+    const values = [labels[a.choice] || '未选阳性或阴性', ...(a.disease_tags || []).map(displayTag),
+      a.note, a.doctor_note, ...(a.selected_labels || [])];
+    return eyeNames[eye] + ' ' + values.filter(Boolean).join('，');
+  }).join('；');
+}
+
+// A tab may have been refreshed during the last write from the previous form.
+// Recover that draft using its original fields before opening the new editor.
+async function restoreLegacyDraft(ctx, pending, latest) {
+  const task = ctx.task;
+  const path = apiPath(task.id);
+  const snapshot = answers => {
+    const normalized = {};
+    for (const [eye, a] of Object.entries(answers)) {
+      normalized[eye] = {doctor_note: '', selected_labels: [], ...a};
+    }
+    return JSON.stringify(normalized, ['OD', 'OS', 'choice', 'note', 'doctor_note', 'selected_labels']);
+  };
+  const sent = pending.sent.map(value => JSON.parse(value));
+  const matchesSent = remote => remote.revision === pending.revision + 1 && remote.status !== 'done' &&
+    Object.values(remote.answers).every(a => !a.disease_tags.some(Boolean)) &&
+    sent.some(a => snapshot(a) === snapshot(remote.answers));
+  const current = snapshot(task.answers);
+  const sameBase = task.revision === pending.revision && task.status === pending.status &&
+    snapshot(JSON.parse(pending.base)) === current;
+  try {
+    if (!sameBase && !matchesSent(task)) throw new Error('服务器版本已变化');
+    // Settle a possible in-flight write before restoring a local undo of that edit.
+    const writes = [];
+    if (sameBase && current === snapshot(latest)) {
+      const outstanding = sent.find(a => snapshot(a) !== current);
+      if (outstanding) writes.push(outstanding);
+    }
+    if (writes.length || current !== snapshot(latest)) writes.push(latest);
+    let revision = task.revision;
+    for (const answers of writes) {
+      const put = () => request(path + '/review', {method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({answers, revision, complete: false})});
+      try {
+        revision = (await put()).revision;
+      } catch (error) {
+        if (error.status !== 409) throw error;
+        const remote = await request(path);
+        if (!matchesSent(remote)) throw error;
+        revision = remote.revision;
+        if (snapshot(remote.answers) !== snapshot(answers)) revision = (await put()).revision;
+      }
+    }
+    if (writes.length) Object.assign(task, await request(path));
+    ctx.confirmed = packAnswers(task.answers);
+    cacheDraft(ctx);
+  } catch {
+    ctx.recovery = '请核对升级前本页待保存的修改：' + describeDraft(ctx, latest);
+  }
+}
+
+async function restoreDraft(ctx) {
   const task = ctx.task;
   try {
     const pending = JSON.parse(sessionStorage.getItem(cacheKey(ctx)));
     if (!pending) return;
     const answers = JSON.parse(pending.latest);
     const eyes = Object.keys(task.eyes);
-    if (eyes.length !== Object.keys(answers).length || !eyes.every(eye => {
-      const a = answers[eye];
-      return a && [null, 'positive', 'negative', 'other'].includes(a.choice) &&
-        typeof a.note === 'string' && (a.choice === 'other' || a.note === '') &&
-        (a.doctor_note === undefined || typeof a.doctor_note === 'string');
-    }) || !Array.isArray(pending.sent) || !Number.isInteger(pending.revision)) {
-      cacheDraft(ctx);
+    if (!Array.isArray(pending.sent) || !Number.isInteger(pending.revision) ||
+        eyes.length !== Object.keys(answers).length || !eyes.every(eye => answers[eye])) return;
+    if (eyes.every(eye => !Object.hasOwn(answers[eye], 'disease_tags'))) {
+      await restoreLegacyDraft(ctx, pending, answers);
       return;
     }
-    // Drafts cached before doctor notes were introduced omit this field in all three snapshots.
-    pending.latest = packAnswers(answers);
-    pending.base = packAnswers(JSON.parse(pending.base));
-    pending.sent = pending.sent.map(snapshot => packAnswers(JSON.parse(snapshot)));
+    if (!eyes.every(eye => {
+      const a = answers[eye];
+      return [null, 'positive', 'negative'].includes(a.choice) && Array.isArray(a.disease_tags) &&
+        a.disease_tags.length === 3 && a.disease_tags.every(value => typeof value === 'string');
+    })) return;
     const sameBase = pending.revision === task.revision && pending.status === task.status &&
       pending.base === ctx.confirmed;
     if (pending.latest === ctx.confirmed && !(sameBase && pending.sent.some(a => a !== ctx.confirmed))) {
@@ -94,13 +154,7 @@ function restoreDraft(ctx) {
       return;
     }
     if (!sameBase && !knownWrite(task, pending.revision, pending.sent)) {
-      const choices = {positive: task.disease + '阳性', negative: task.disease + '阴性', other: '其他'};
-      const local = eyes.map(eye => {
-        const a = answers[eye];
-        const result = (choices[a.choice] || '未填写') + (a.note ? '（' + a.note + '）' : '');
-        return eyeNames[eye] + ' ' + result + (a.doctor_note ? '，医生备注：' + a.doctor_note : '');
-      });
-      ctx.recovery = '已载入服务器上的新记录。请核对本页上次未保存的修改：' + local.join('，');
+      ctx.recovery = '已载入服务器上的新记录。请核对本页上次未保存的修改：' + describeDraft(ctx, answers);
       return;
     }
     task.answers = answers;
@@ -114,11 +168,9 @@ function restoreDraft(ctx) {
 }
 
 function canComplete(ctx) {
-  return Object.keys(ctx.task.eyes).every(eye => {
-    const answer = ctx.task.answers[eye];
-    return answer?.choice === 'positive' || answer?.choice === 'negative' ||
-      (answer?.choice === 'other' && answer.note.trim().length > 0);
-  });
+  return Object.values(ctx.task.answers).every(answer =>
+    answer.choice === 'positive' || answer.choice === 'negative' ||
+    answer.disease_tags.some(name => name.trim()));
 }
 
 function clearTimer(ctx) {
@@ -126,7 +178,7 @@ function clearTimer(ctx) {
   ctx.timer = null;
 }
 
-async function putReview(ctx, complete, answers = ctx.task.answers) {
+async function putReview(ctx, complete, answers = JSON.parse(packAnswers(ctx.task.answers))) {
   const result = await request(apiPath(ctx.task.id) + '/review', {
     method: 'PUT',
     headers: {'Content-Type': 'application/json'},
@@ -227,7 +279,7 @@ async function switchTask(id, filter = state.filter) {
     if (typeof id === 'function') id = id();
     if (previous?.task.id !== id) {
       const data = id ? await request(apiPath(id)) : null;
-      state.active = data ? makeSession(data) : null;
+      state.active = data ? await makeSession(data) : null;
       if (data) state.tasks.find(task => task.id === data.id).status = data.status;
     }
     state.filter = filter;
@@ -293,7 +345,7 @@ async function finishTask() {
     const remaining = [...state.tasks.slice(index + 1), ...state.tasks.slice(0, index)];
     const next = remaining.find(task => task.status === 'new') || remaining.find(task => task.status === 'draft');
     if (next) {
-      state.active = makeSession(await request(apiPath(next.id)));
+      state.active = await makeSession(await request(apiPath(next.id)));
       next.status = state.active.task.status;
       if (state.filter !== 'all' && next.status !== state.filter) state.filter = 'all';
       updateLocation();
@@ -359,7 +411,7 @@ function renderControls() {
     (ctx.task.status === 'done' && ctx.version === ctx.saved);
   if (!ctx) return;
   displayStatus(ctx.task.status);
-  for (const el of byId('eyes').querySelectorAll('input,textarea')) el.disabled = ctx.conflict;
+  for (const fieldset of byId('eyes').querySelectorAll('.assessment')) fieldset.disabled = ctx.conflict;
   const save = byId('save-state');
   save.dataset.state = ctx.error ? 'error' : ctx.saving ? 'saving' : 'saved';
   if (ctx.error) {
@@ -461,17 +513,35 @@ function buildEye(ctx, eye, readOnly) {
   element.dataset.eye = eye;
   element.querySelector('.eye-title').textContent = eyeNames[eye];
   element.querySelector('.eye-code').textContent = eye;
-  element.querySelector('.reference-label').textContent = details.label;
-  const noteRow = element.querySelector('.reference-note-row');
-  noteRow.hidden = !details.note;
-  element.querySelector('.reference-note').textContent = details.note || '';
-  const labels = {positive: ctx.task.disease + '阳性', negative: ctx.task.disease + '阴性', other: '其他'};
+  const labels = {positive: ctx.task.disease + '阳性', negative: ctx.task.disease + '阴性'};
   if (readOnly) {
+    const reference = cloneTemplate('research-reference-template');
+    reference.querySelector('.reference-label').textContent = details.label;
+    reference.querySelector('.reference-note-row').hidden = !details.note;
+    reference.querySelector('.reference-note').textContent = details.note || '';
     const summary = cloneTemplate('review-summary-template');
-    summary.querySelector('.review-conclusion').textContent = labels[answer.choice] || '未填写';
-    summary.querySelector('.review-other-note').textContent = answer.note || '—';
-    summary.querySelector('.review-doctor-note').textContent = answer.doctor_note || '—';
-    element.querySelector('.assessment').replaceWith(summary);
+    const tags = answer.disease_tags || ['', '', ''];
+    summary.querySelector('.review-conclusion').textContent = labels[answer.choice] ||
+      (answer.choice === 'other' ? '其他' : tags.some(tag => tag.trim()) ? '仅填写病种' : '未填写');
+    for (const [index, value] of tags.entries()) {
+      const tag = document.createElement('span');
+      tag.textContent = displayTag(value) || '—';
+      tag.setAttribute('aria-label', '病种 ' + (index + 1) + '：' + tag.textContent);
+      summary.querySelector('.review-disease-tags').append(tag);
+    }
+    const historical = [
+      ['.review-legacy-choice', answer.legacy_other?.choice === 'other' ? '其他' : ''],
+      ['.review-other-note', answer.legacy_other?.note || answer.note],
+      ['.review-doctor-note', answer.doctor_note],
+      ['.review-selected-labels', answer.selected_labels?.join('、')]
+    ];
+    for (const [selector, value] of historical) {
+      if (!value) continue;
+      const field = summary.querySelector(selector);
+      field.textContent = value;
+      field.parentElement.hidden = false;
+    }
+    element.querySelector('.assessment').replaceWith(reference, summary);
   } else {
     bindAssessment(ctx, eye, element, answer, labels);
   }
@@ -480,41 +550,118 @@ function buildEye(ctx, eye, readOnly) {
 }
 
 function bindAssessment(ctx, eye, element, answer, labels) {
-  const doctorNote = element.querySelector('.doctor-note');
-  doctorNote.value = answer.doctor_note || '';
-  doctorNote.setAttribute('aria-label', eyeNames[eye] + '医生备注（选填）');
-  doctorNote.addEventListener('input', () => {
-    answer.doctor_note = doctorNote.value;
-    markEdited(ctx, 300);
-  });
-  const choices = element.querySelector('.choices');
-  const otherRow = element.querySelector('.other-row');
-  const field = element.querySelector('.other-note');
-  otherRow.hidden = answer.choice !== 'other';
-  field.required = answer.choice === 'other';
-  field.value = answer.note || '';
-  field.setAttribute('aria-label', eyeNames[eye] + '其他说明');
-  field.addEventListener('input', () => {
-    answer.note = field.value;
-    markEdited(ctx, 300);
-  });
-  for (const input of choices.querySelectorAll('input[type=radio]')) {
-    input.name = 'answer-' + eye;
-    input.checked = input.value === answer.choice;
-    input.closest('label').querySelector('.choice-label').textContent = labels[input.value];
-    input.addEventListener('change', () => {
-      answer.choice = input.value;
-      const other = answer.choice === 'other';
-      otherRow.hidden = !other;
-      field.required = other;
-      if (!other) {
-        answer.note = '';
-        field.value = '';
-      }
+  const buttons = element.querySelectorAll('.disease-choices button');
+  const hint = element.querySelector('.doctor-note-condition');
+  function showSelection() {
+    for (const button of buttons) button.setAttribute('aria-pressed', String(answer.choice === button.value));
+    hint.textContent = labels[answer.choice] ? '（选填）' : '（未选阳性或阴性时至少填一个病种）';
+  }
+  showSelection();
+  for (const button of buttons) {
+    const mark = document.createElement('span');
+    mark.className = 'choice-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    button.replaceChildren(mark, labels[button.value]);
+    button.addEventListener('click', () => {
+      answer.choice = answer.choice === button.value ? null : button.value;
+      showSelection();
       markEdited(ctx, 0);
-      if (other) field.focus({preventScroll: true});
     });
   }
+  const fields = element.querySelector('.disease-tag-fields');
+  answer.disease_tags.forEach((_, index) => {
+    fields.append(buildTagField(ctx, eye, answer, index));
+  });
+}
+
+const ermTerm = 'macular_epiretinal_membrane';
+function displayTag(term) {
+  return term === ermTerm ? 'ERM（macular epiretinal membrane）' : term;
+}
+
+function suggestTags(text) {
+  const query = text.trim().toLowerCase().replace(/\s+/g, '_');
+  if (!query) return [];
+  const matches = state.vocabulary.filter(term =>
+    term.includes(query) || (term === ermTerm && 'erm'.includes(query)));
+  const rank = term => term === ermTerm && 'erm'.startsWith(query) ? 0 : term.startsWith(query) ? 1 : 2;
+  return matches.sort((a, b) => rank(a) - rank(b));
+}
+
+function buildTagField(ctx, eye, answer, index) {
+  const slot = cloneTemplate('disease-tag-template');
+  const input = slot.querySelector('input');
+  const list = slot.querySelector('ul');
+  const name = '病种 ' + (index + 1);
+  input.value = displayTag(answer.disease_tags[index]);
+  input.placeholder = name;
+  input.setAttribute('aria-label', eyeNames[eye] + '医生备注 · ' + name);
+  list.id = 'tag-options-' + eye + '-' + index;
+  list.setAttribute('aria-label', name + '候选');
+  input.setAttribute('aria-controls', list.id);
+  let active = -1;
+
+  function close() {
+    list.hidden = true;
+    list.replaceChildren();
+    active = -1;
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+  }
+  function choose(term) {
+    answer.disease_tags[index] = term;
+    input.value = displayTag(term);
+    close();
+    markEdited(ctx, 0);
+  }
+  function showMatches() {
+    close();
+    const matches = suggestTags(input.value);
+    if (!matches.length) return;
+    for (const [position, term] of matches.entries()) {
+      const item = document.createElement('li');
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', 'false');
+      item.id = list.id + '-' + position;
+      item.textContent = displayTag(term);
+      item.addEventListener('mousedown', event => event.preventDefault());
+      item.addEventListener('click', () => choose(term));
+      list.append(item);
+    }
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  }
+  input.addEventListener('input', () => {
+    const singleLine = input.value.replace(/[\r\n\v\f\u0085\u2028\u2029]+/g, ' ');
+    if (input.value !== singleLine) input.value = singleLine;
+    answer.disease_tags[index] = singleLine;
+    markEdited(ctx, 300);
+    showMatches();
+  });
+  input.addEventListener('blur', close);
+  input.addEventListener('keydown', event => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (active >= 0) list.children[active].click();
+      else close();
+    } else if (event.key === 'Escape' && !list.hidden) {
+      event.preventDefault();
+      close();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (list.hidden) showMatches();
+      if (list.hidden) return;
+      event.preventDefault();
+      const options = list.children;
+      if (active >= 0) options[active].setAttribute('aria-selected', 'false');
+      active = event.key === 'ArrowDown' ? Math.min(active + 1, options.length - 1) :
+        active <= 0 ? options.length - 1 : active - 1;
+      options[active].setAttribute('aria-selected', 'true');
+      input.setAttribute('aria-activedescendant', options[active].id);
+      options[active].scrollIntoView({block: 'nearest'});
+    }
+  });
+  return slot;
 }
 
 function displayStatus(value) {
@@ -782,6 +929,7 @@ async function start() {
   try {
     const data = await request('/api/tasks');
     state.tasks = data.tasks;
+    state.vocabulary = data.disease_vocabulary;
     const patient = new URL(location.href).searchParams.get('patient');
     const first = state.tasks.find(task => task.patient_id === patient) || state.tasks[0];
     state.busy = false;

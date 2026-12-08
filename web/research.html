@@ -34,7 +34,8 @@
         <label for="choice-filter">逐眼结论
           <select id="choice-filter" name="choice">
             <option value="">全部结论</option><option value="positive">阳性</option>
-            <option value="negative">阴性</option><option value="other">其他</option>
+            <option value="negative">阴性</option><option value="disease_only">仅填写病种</option>
+            <option value="other">其他（历史）</option>
             <option value="unanswered">尚未填写</option><option value="excluded">无影像、未参与审核</option>
           </select>
         </label>
@@ -55,7 +56,7 @@
           </colgroup>
           <thead><tr>
             <th scope="col">患者 / 眼别</th><th scope="col">目标疾病</th><th scope="col">魏奇杰初步标注</th>
-            <th scope="col">医生结论</th><th scope="col">其他说明</th><th scope="col">医生备注</th><th scope="col">默认影像来源</th>
+            <th scope="col">医生结论</th><th scope="col">其他说明（历史）</th><th scope="col">医生备注</th><th scope="col">默认影像来源</th>
             <th scope="col">任务审核状态</th><th scope="col">回看</th>
           </tr></thead>
           <tbody id="result-rows"></tbody>
@@ -70,7 +71,7 @@
       <td data-col="魏奇杰初步标注" class="initial-label"></td>
       <td data-col="医生结论"><span class="conclusion"></span><span class="participation" hidden></span></td>
       <td data-col="其他说明"><span class="other-note-text"></span></td>
-      <td data-col="医生备注"><span class="doctor-note-text"></span></td>
+      <td data-col="医生备注"><span class="disease-tag-text"></span><span class="doctor-note-text"></span></td>
       <td data-col="默认影像来源">
         <details class="source-trace">
           <summary><span class="source-list"><span class="top-source"></span><span class="bottom-source"></span></span></summary>

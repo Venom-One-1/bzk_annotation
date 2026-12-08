@@ -15,7 +15,7 @@ from starlette.responses import Response
 
 
 STATUSES = {"new": "未标注", "draft": "标注中", "done": "已标注"}
-CHOICES = {"positive", "negative", "other", "unanswered", "excluded"}
+CHOICES = {"positive", "negative", "other", "disease_only", "unanswered", "excluded"}
 INVALID_XML_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 MODALITIES = {"CFP": "彩照（CFP）", "SLO": "SLO", "OCT": "独立 OCT", "OCTA": "OCTA 结构 B 扫描"}
 COLUMNS = {
@@ -26,6 +26,7 @@ COLUMNS = {
     "top_path": "上排默认影像路径", "bottom_path": "下排默认影像路径",
     "top_date": "上排默认拍摄日期", "bottom_date": "下排默认拍摄日期",
     "bottom_frame": "下排默认原始帧号", "task_id": "任务标识",
+    "disease_tag_1": "病种标签1", "disease_tag_2": "病种标签2", "disease_tag_3": "病种标签3",
 }
 
 
@@ -45,6 +46,10 @@ def default_sources(eye):
             result[f"{name}_path"] = ""
             result[f"{name}_date"] = ""
     return result
+
+
+def has_disease_name(answer):
+    return any(re.search(r"[^\s\ufeff]", tag) for tag in answer.get("disease_tags", ()))
 
 
 def filtered_results(request):
@@ -75,14 +80,24 @@ def filtered_results(request):
         for eye, reference in task["research_eyes"].items():
             participates = eye in task["eyes"]
             answer = answers.get(eye, {}) if participates else {}
-            choice = (answer.get("choice") or "unanswered") if participates else "excluded"
+            tags = answer.get("disease_tags", ["", "", ""])
+            choice = answer.get("choice")
+            if not participates:
+                choice = "excluded"
+            elif not choice:
+                choice = "disease_only" if has_disease_name(answer) else "unanswered"
             if choice_filter and choice_filter != choice:
                 continue
-            conclusion = {"positive": disease + "阳性", "negative": disease + "阴性", "other": "其他"}.get(choice, "")
+            conclusion = {"positive": disease + "阳性", "negative": disease + "阴性",
+                          "other": "其他", "disease_only": "仅填写病种"}.get(choice, "")
+            archived_other = answer.get("legacy_other", {})
+            display_tags = ["ERM（macular epiretinal membrane）" if tag == "macular_epiretinal_membrane"
+                            else tag for tag in tags]
             rows.append({
                 "task_id": task["id"], "number": task["number"], "patient_id": task["patient_id"],
                 "disease": disease, "eye": eye, **reference, "conclusion": conclusion,
-                "other_note": answer.get("note", "") if choice == "other" else "",
+                "other_note": answer.get("note", "") if choice == "other" else archived_other.get("note", ""),
+                **{f"disease_tag_{i}": value for i, value in enumerate(display_tags, start=1)},
                 "doctor_note": answer.get("doctor_note", ""), "status": STATUSES[status],
                 "participation": "参与审核" if participates else "无影像、未参与审核",
             })
