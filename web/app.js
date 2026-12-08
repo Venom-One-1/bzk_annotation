@@ -522,9 +522,10 @@ function buildEye(ctx, eye, readOnly) {
     const tags = answer.disease_tags || ['', '', ''];
     summary.querySelector('.review-conclusion').textContent = labels[answer.choice] ||
       (answer.choice === 'other' ? '其他' : tags.some(tag => tag.trim()) ? '仅填写病种' : '未填写');
-    for (const [index, value] of tags.entries()) {
+    const displayTags = ctx.task.display_tags?.[eye] ?? tags;
+    for (const [index, value] of displayTags.entries()) {
       const tag = document.createElement('span');
-      tag.textContent = displayTag(value) || '—';
+      tag.textContent = value || '—';
       tag.setAttribute('aria-label', '病种 ' + (index + 1) + '：' + tag.textContent);
       summary.querySelector('.review-disease-tags').append(tag);
     }
@@ -553,7 +554,7 @@ function bindAssessment(ctx, eye, element, answer, labels) {
   const hint = element.querySelector('.doctor-note-condition');
   function showSelection() {
     for (const button of buttons) button.setAttribute('aria-pressed', String(answer.choice === button.value));
-    hint.textContent = labels[answer.choice] ? '（选填）' : '（未选阳性或阴性时至少填一个病种）';
+    hint.textContent = labels[answer.choice] ? '（选填）' : '（请确认未见异常或其他病种）';
   }
   showSelection();
   for (const button of buttons) {
@@ -573,18 +574,40 @@ function bindAssessment(ctx, eye, element, answer, labels) {
   });
 }
 
-const ermTerm = 'macular_epiretinal_membrane';
-function displayTag(term) {
-  return term === ermTerm ? 'ERM（macular epiretinal membrane）' : term;
+function displayTag(value) {
+  return state.vocabulary.find(entry => entry.key === value)?.full_name ?? value;
+}
+
+function editDistance(queryCharacters, name) {
+  let previous = Array.from({length: name.length + 1}, (_, index) => index);
+  let current = new Array(previous.length);
+  for (let row = 0; row < queryCharacters.length; row++) {
+    current[0] = row + 1;
+    for (let column = 1; column <= name.length; column++) {
+      const substitution = previous[column - 1] + (queryCharacters[row] === name[column - 1] ? 0 : 1);
+      current[column] = Math.min(previous[column] + 1, current[column - 1] + 1, substitution);
+    }
+    [previous, current] = [current, previous];
+  }
+  return previous[name.length];
 }
 
 function suggestTags(text) {
-  const query = text.trim().toLowerCase().replace(/\s+/g, '_');
+  const query = text.trim().toLowerCase();
   if (!query) return [];
-  const matches = state.vocabulary.filter(term =>
-    term.includes(query) || (term === ermTerm && 'erm'.includes(query)));
-  const rank = term => term === ermTerm && 'erm'.startsWith(query) ? 0 : term.startsWith(query) ? 1 : 2;
-  return matches.sort((a, b) => rank(a) - rank(b));
+  const matches = state.vocabulary.filter(entry =>
+    entry.abbreviation.toLowerCase().includes(query) || entry.full_name.toLowerCase().includes(query));
+  const candidates = matches.length ? matches : state.vocabulary;
+  const characters = Array.from(query);
+  const ranked = candidates.map(entry => {
+    const shortName = entry.abbreviation.toLowerCase();
+    const fullName = entry.full_name.toLowerCase();
+    const shortDistance = editDistance(characters, shortName);
+    const distance = shortName === fullName ? shortDistance : Math.min(shortDistance, editDistance(characters, fullName));
+    return {entry, distance};
+  });
+  // A stable sort keeps the CSV row order for equal distances.
+  return ranked.sort((left, right) => left.distance - right.distance).map(item => item.entry);
 }
 
 function buildTagField(ctx, eye, answer, index) {
@@ -607,9 +630,9 @@ function buildTagField(ctx, eye, answer, index) {
     input.setAttribute('aria-expanded', 'false');
     input.removeAttribute('aria-activedescendant');
   }
-  function choose(term) {
-    answer.disease_tags[index] = term;
-    input.value = displayTag(term);
+  function choose(entry) {
+    answer.disease_tags[index] = entry.key;
+    input.value = entry.full_name;
     close();
     markEdited(ctx, 0);
   }
@@ -617,14 +640,14 @@ function buildTagField(ctx, eye, answer, index) {
     close();
     const matches = suggestTags(input.value);
     if (!matches.length) return;
-    for (const [position, term] of matches.entries()) {
+    for (const [position, entry] of matches.entries()) {
       const item = document.createElement('li');
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', 'false');
       item.id = list.id + '-' + position;
-      item.textContent = displayTag(term);
+      item.textContent = entry.label;
       item.addEventListener('mousedown', event => event.preventDefault());
-      item.addEventListener('click', () => choose(term));
+      item.addEventListener('click', () => choose(entry));
       list.append(item);
     }
     list.hidden = false;
@@ -929,7 +952,7 @@ async function start() {
   try {
     const data = await request('/api/tasks');
     state.tasks = data.tasks;
-    state.vocabulary = data.disease_vocabulary;
+    state.vocabulary = data.disease_suggestions ?? [];
     const patient = new URL(location.href).searchParams.get('patient');
     const first = state.tasks.find(task => task.patient_id === patient) || state.tasks[0];
     state.busy = false;

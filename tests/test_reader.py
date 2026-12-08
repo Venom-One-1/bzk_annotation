@@ -1,5 +1,6 @@
 """Browser acceptance for the reading workstation. Uses an isolated SQLite file."""
 
+import csv
 import json
 import os
 import re
@@ -373,7 +374,7 @@ class ReadingWorkstation(unittest.TestCase):
                 glyph = mark.evaluate("el => getComputedStyle(el, '::before').content")
                 self.assertEqual(glyph.strip('"'), "√" if label == selected else "○")
             condition = self.eye(side).locator(".doctor-note-condition")
-            expect(condition).to_have_text("（选填）" if selected else "（未选阳性或阴性时至少填一个病种）")
+            expect(condition).to_have_text("（选填）" if selected else "（请确认未见异常或其他病种）")
             expect(condition).to_have_css("font-size", "18px")
 
         for side in ("OD", "OS"):
@@ -449,11 +450,133 @@ class ReadingWorkstation(unittest.TestCase):
         self.assertEqual(stored["answers"]["OS"]["disease_tags"], ["", "", free_text])
         self.assertIsNone(stored["answers"]["OS"]["choice"])
 
+    def test_english_recommendation_matches_distances_and_ties(self):
+        self.visit("patient_181")
+        field = self.fields("OD").first
+        options = self.eye("OD").locator(".assessment").get_by_role("option")
+        erm = "ERM（Macular Epiretinal Membrane）"
+        brao = "BRAO（Branch Retinal Artery Occlusion）"
+        brvo = "BRVO（Branch Retinal Vein Occlusion）"
+        crao = "CRAO（Central Retinal Artery Occlusion）"
+        crvo = "CRVO（Central Retinal Vein Occlusion）"
+        for query in ("  ER ", "epiRETiNal"):
+            with self.subTest(query=query):
+                field.fill(query)
+                expect(options.first).to_have_text(erm)
+        field.fill("me")
+        expect(options.first).to_have_text("ME（Macular Edema）")
+
+        # 'br' has three matches at distance 2. 'occlusion' has two at 7 and two at 8.
+        field.fill("br")
+        expect(options).to_have_text([brao, brvo, erm])
+        field.fill("occlusion")
+        expect(options).to_have_text([crao, crvo, brao, brvo])
+        # These first three tie at 3, with CSC ahead of CNV in the source file.
+        field.fill("ri")
+        expect(options).to_have_text([
+            "CSC（Central Serous Chorioretinopathy）", "CNV（Choroidal Neovascularization）",
+            "DCA（Diffuse Chorioretinal Atrophy）", "PM-CNV（Pathologic Myopia Choroidal Neovascularization）",
+            "Retinal Arteriosclerosis", "Optic Atrophy In Posterior Segment",
+        ])
+        field.fill("diabetic retinopathy")
+        expect(options.first).to_have_text("DR-1（Diabetic Retinopathy 1）")
+        field.fill("macular hole")
+        expect(options).to_have_text(["Macular Hole", "LMH（Lamellar Macular Hole）"])
+        field.fill("brv0")
+        expect(options.first).to_have_text(brvo)
+        field.fill("   ")
+        expect(options).to_have_count(0)
+        expect(field).to_have_attribute("aria-expanded", "false")
+
+    def test_patient_179_disease_full_names_and_no_abnormality(self):
+        self.visit("patient_179")
+        dr = "Diabetic Retinopathy 1"
+        cnv = "Choroidal Neovascularization"
+        pm_cnv = "Pathologic Myopia Choroidal Neovascularization"
+        none = "No Abnormality"
+        first, second, third = self.fields("OD").all()
+        options = self.eye("OD").get_by_role("option")
+        complete = self.page.locator("#complete-task")
+        for side in ("OD", "OS"):
+            expect(self.eye(side).locator(".doctor-note-condition")).to_have_text("（请确认未见异常或其他病种）")
+        expect(complete).to_be_disabled()
+
+        first.fill("DR-1")
+        expect(options.first).to_have_text(f"DR-1（{dr}）")
+        options.first.click()
+        expect(first).to_have_value(dr)
+        expect(complete).to_be_disabled()
+        expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
+        self.page.reload()
+        expect(first).to_have_value(dr)
+        self.page.locator("#next-task").click()
+        expect(self.page.locator("#patient-id")).to_have_text("patient_180")
+        self.page.locator("#prev-task").click()
+        expect(self.page.locator("#patient-id")).to_have_text("patient_179")
+        expect(first).to_have_value(dr)
+
+        left_hint = self.eye("OS").locator(".doctor-note-condition")
+        for label in ("DR阳性", "DR阴性"):
+            self.toggle("OS", label).click()
+            expect(left_hint).to_have_text("（选填）")
+            expect(complete).to_be_enabled()
+            self.toggle("OS", label).click()
+            expect(left_hint).to_have_text("（请确认未见异常或其他病种）")
+            expect(complete).to_be_disabled()
+        left = self.fields("OS").first
+        left.fill("no")
+        no_abnormality = self.eye("OS").get_by_role("option", name=none, exact=True)
+        expect(no_abnormality).to_have_count(1)
+        no_abnormality.click()
+        expect(left).to_have_value(none)
+        expect(complete).to_be_enabled()
+
+        second.fill("CNV")
+        expect(options).to_have_text([f"CNV（{cnv}）", f"PM-CNV（{pm_cnv}）"])
+        options.first.click()
+        expect(second).to_have_value(cnv)
+        third.fill("PM-CNV")
+        expect(options.first).to_have_text(f"PM-CNV（{pm_cnv}）")
+        third.press("ArrowDown")
+        third.press("Enter")
+        expect(third).to_have_value(pm_cnv)
+        expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
+        endpoint = self.url + "/api/tasks/BZK260824:patient_179:DR"
+        answers = self.api.get(endpoint).json()["answers"]
+        self.assertEqual(answers["OD"]["disease_tags"], [
+            "diabetic_retinopathy_1", "choroidal_neovascularization", "pathologic_myopia_choroidal_neovascularization",
+        ])
+        self.assertEqual(answers["OS"]["disease_tags"], ["no_abnormality", "", ""])
+        self.page.reload()
+        expected_slots = {"OD": [dr, cnv, pm_cnv], "OS": [none, "", ""]}
+        for side, values in expected_slots.items():
+            for index, value in enumerate(values):
+                expect(self.fields(side).nth(index)).to_have_value(value)
+        self.page.locator("#research-link").click()
+        self.page.locator("#status-filter").select_option("draft")
+        rows = self.page.locator(".result-row[data-patient=patient_179]")
+        _, workbook = self.download_workbook(self.page.locator("#export-results").click, self.page)
+        for side, values in expected_slots.items():
+            row = rows.and_(self.page.locator(f"[data-eye={side}]"))
+            expect(row.locator(".disease-tag-text")).to_have_text("\n".join(filter(None, values)))
+            saved = workbook["patient_179", side]
+            self.assertEqual([saved[f"病种标签{i}"] or "" for i in (1, 2, 3)], values)
+        rows.first.locator(".task-review-link").click()
+        for side, values in expected_slots.items():
+            expect(self.eye(side).locator(".review-disease-tags span")).to_have_text([v or "—" for v in values])
+
     def test_autocomplete_slots_and_single_line_entry(self):
         self.visit("patient_181")
         od, os_eye = self.eye("OD"), self.eye("OS")
-        vocabulary = self.api.get(self.url + "/api/tasks").json()["disease_vocabulary"]
-        self.assertEqual(vocabulary, (ROOT / "docs/concepts.linyan59.txt").read_text().splitlines())
+        catalog = self.api.get(self.url + "/api/tasks").json()
+        suggestions = catalog["disease_suggestions"]
+        with (ROOT / "docs/concepts.linyan59.en.txt").open(encoding="utf-8", newline="") as source:
+            terms = [(row["英文简称"], row["英文全称"]) for row in csv.DictReader(source)]
+        self.assertEqual(len(terms), 60)
+        self.assertEqual([(row["abbreviation"], row["full_name"]) for row in suggestions], terms)
+        self.assertEqual([row["key"] for row in suggestions], catalog["disease_vocabulary"])
+        old_keys = (ROOT / "docs/concepts.linyan59.txt").read_text(encoding="utf-8").splitlines()
+        self.assertEqual([row["key"] for row in suggestions if row["abbreviation"] != "PM-CNV"], old_keys)
         for side in ("OD", "OS"):
             expect(self.fields(side)).to_have_count(3)
             for field in self.fields(side).all():
@@ -471,9 +594,9 @@ class ReadingWorkstation(unittest.TestCase):
             self.assertTrue(visible, "ERM 应在滚动候选列表前就可见")
             expect(option).to_have_css("font-size", "18px")
             option.click()
-            expect(first).to_have_value(re.compile("ERM"))
+            expect(first).to_have_value("Macular Epiretinal Membrane")
         second.fill("edem")
-        od.get_by_role("option", name=re.compile("macular[_ ]edema", re.I)).click()
+        od.get_by_role("option", name="ME（Macular Edema）", exact=True).click()
         third.fill("Rare clinician-entered disease")
         third.press("Enter")
         expect(third).to_have_value("Rare clinician-entered disease")
@@ -484,8 +607,8 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#patient-id")).to_have_text("patient_181")
         expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
         self.page.reload()
-        expect(first).to_have_value(re.compile("ERM"))
-        expect(second).to_have_value(re.compile("macular[_ ]edema", re.I))
+        expect(first).to_have_value("Macular Epiretinal Membrane")
+        expect(second).to_have_value("Macular Edema")
         expect(third).to_have_value("Rare clinician-entered disease")
         endpoint = self.url + "/api/tasks/BZK260824:patient_181:AMD"
         draft = self.api.get(endpoint).json()
@@ -494,6 +617,17 @@ class ReadingWorkstation(unittest.TestCase):
         ])
         self.assertEqual(draft["answers"]["OS"]["disease_tags"], ["", "", ""])
         self.assertEqual(draft["status"], "draft")
+        self.page.locator("#research-link").click()
+        self.page.locator("#status-filter").select_option("draft")
+        row = self.page.locator(".result-row[data-patient=patient_181][data-eye=OD]")
+        labels = ["Macular Epiretinal Membrane", "Macular Edema", "Rare clinician-entered disease"]
+        for label in labels:
+            expect(row.locator(".disease-tag-text")).to_contain_text(label)
+        _, workbook = self.download_workbook(self.page.locator("#export-results").click, self.page)
+        saved = workbook["patient_181", "OD"]
+        self.assertEqual([saved[f"病种标签{i}"] for i in (1, 2, 3)], labels)
+        row.locator(".task-review-link").click()
+        expect(self.eye("OD").locator(".review-disease-tags span")).to_have_text(labels)
 
     def test_single_eye_disease_only_review(self):
         self.visit("patient_260")

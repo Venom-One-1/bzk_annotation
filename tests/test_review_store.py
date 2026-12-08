@@ -12,8 +12,8 @@ from threading import Barrier
 
 from starlette.exceptions import HTTPException
 
-from research_results import HISTORICAL_ANNOTATOR
-from review_app import display_disease, init_db, read_review, validate_review, write_review
+from research_results import HISTORICAL_ANNOTATOR, display_disease_tags
+from review_app import display_disease, init_db, read_disease_vocabulary, read_review, validate_review, write_review
 
 
 def answer(choice=None, tags=("", "", "")):
@@ -21,6 +21,12 @@ def answer(choice=None, tags=("", "", "")):
 
 
 class DiseaseDisplayTests(unittest.TestCase):
+    def test_saved_legacy_keys_display_full_names_alongside_free_text(self):
+        docs = Path(__file__).resolve().parents[1] / "docs"
+        vocabulary = read_disease_vocabulary(docs / "concepts.linyan59.en.txt")
+        self.assertEqual(display_disease_tags(vocabulary, ["dr_stable_after_laser", "tigroid", "my Free Text"]),
+                         ["Diabetic Retinopathy Stable After Laser", "Tigroid Fundus", "my Free Text"])
+
     def test_current_batch_keeps_qualifiers_and_existing_prefix(self):
         cases = {"CNV": "PM-CNV", "无CNV": "无PM-CNV", "CNV：不确定": "PM-CNV：不确定",
                  "无PM-CNV": "无PM-CNV", "PM-CNV": "PM-CNV", "DR": "DR"}

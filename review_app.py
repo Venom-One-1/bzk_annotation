@@ -1,5 +1,6 @@
 """Serve the batch manifests, retinal images and local physician reviews."""
 
+import csv
 import hashlib
 import io
 from html import escape
@@ -21,13 +22,24 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from annotator_access import AnnotatorAccess, signing_key
-from research_results import HISTORICAL_ANNOTATOR, default_sources, export_results, has_disease_name, research_results
+from research_results import (
+    HISTORICAL_ANNOTATOR, default_sources, display_disease_tags, export_results,
+    has_disease_name, research_results,
+)
 
 
 PROJECT = Path(__file__).resolve().parent
 EYES = ("OD", "OS")
 SLOT_MODALITIES = {"top": ("CFP", "SLO"), "bottom": ("OCT", "OCTA")}
 NOTE_SEPARATORS = r"[，,；;、]"
+# Keep the original storage keys for diseases renamed in the English vocabulary.
+LEGACY_DISEASE_KEYS = {
+    "diabetic retinopathy stable after laser": "dr_stable_after_laser",
+    "diabetic retinopathy unstable after laser": "dr_unstable_after_laser",
+    "other macular abnormality": "other_macula_abnormality",
+    "silicone oil filled eyes": "silicone_filled_eyes",
+    "tigroid fundus": "tigroid",
+}
 
 
 def reference_note(note):
@@ -48,6 +60,27 @@ def valid_label_list(labels):
     return (isinstance(labels, list)
             and all(isinstance(label, str) and label.strip() for label in labels)
             and len(set(labels)) == len(labels))
+
+
+def read_disease_vocabulary(path):
+    vocabulary = {}
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        reader = csv.reader(source)
+        if next(reader, None) != ["英文简称", "英文全称"]:
+            raise ValueError("病种词表需包含英文简称、英文全称两列")
+        for row in reader:
+            if len(row) != 2 or not all(field.strip() for field in row):
+                raise ValueError(f"病种词表第 {reader.line_num} 行缺少简称或全称")
+            abbreviation, full_name = (field.strip() for field in row)
+            normalized_name = full_name.casefold()
+            key = LEGACY_DISEASE_KEYS.get(normalized_name, normalized_name.replace(" ", "_"))
+            if key in vocabulary:
+                raise ValueError(f"病种词表第 {reader.line_num} 行的病种键重复")
+            label = full_name if abbreviation.casefold() == normalized_name else f"{abbreviation}（{full_name}）"
+            vocabulary[key] = {"key": key, "abbreviation": abbreviation, "full_name": full_name, "label": label}
+    if not vocabulary:
+        raise ValueError("病种词表为空")
+    return vocabulary
 
 
 def read_catalog(directory):
@@ -184,8 +217,9 @@ def tasks(request):
         {**{k: task[k] for k in ("id", "number", "patient_id", "disease")}, "status": statuses.get(task["id"], "new")}
         for task in request.app.state.catalog.values()
     ]
-    return JSONResponse({"tasks": summaries, "disease_vocabulary": request.app.state.disease_vocabulary},
-                        headers={"Cache-Control": "no-store"})
+    vocabulary = request.app.state.disease_vocabulary
+    return JSONResponse({"tasks": summaries, "disease_vocabulary": list(vocabulary),
+                         "disease_suggestions": list(vocabulary.values())}, headers={"Cache-Control": "no-store"})
 
 
 def read_review(db, task, annotator):
@@ -206,6 +240,10 @@ def task_detail(request):
     with closing(sqlite3.connect(request.app.state.db_path)) as db:
         status, revision, answers = read_review(db, task, request.scope["annotator"])
     view = {key: task[key] for key in ("id", "number", "patient_id", "disease", "eyes")}
+    view["display_tags"] = {
+        eye: display_disease_tags(request.app.state.disease_vocabulary, answer["disease_tags"])
+        for eye, answer in answers.items()
+    }
     return JSONResponse({**view, "status": status, "revision": revision, "answers": answers},
                         headers={"Cache-Control": "no-store"})
 
@@ -272,7 +310,7 @@ def write_review(path, task, body, annotator):
                 answer["note"] = ""
             if body["complete"] and (answer["choice"] == "other" or
                                      (answer["choice"] is None and not has_disease_name(answer))):
-                raise HTTPException(422, f"请为 {eye} 选择阳性或阴性，或在医生备注中填写病种")
+                raise HTTPException(422, f"请为 {eye} 选择阳性或阴性，或在医生备注中确认未见异常或填写其他病种")
             answers[eye] = answer
         if body["complete"]:
             next_status = "done"
@@ -354,10 +392,7 @@ def create_app():
     async def lifespan(app):
         directory = Path(os.environ.get("BZK_MANIFEST_DIR", PROJECT / "data" / "BZK260824"))
         app.state.catalog, app.state.files = read_catalog(directory)
-        vocabulary = (PROJECT / "docs" / "concepts.linyan59.txt").read_text(encoding="utf-8").splitlines()
-        if not vocabulary or not valid_label_list(vocabulary):
-            raise ValueError("病种补全词表为空或含有无效词条")
-        app.state.disease_vocabulary = vocabulary
+        app.state.disease_vocabulary = read_disease_vocabulary(PROJECT / "docs" / "concepts.linyan59.en.txt")
         app.state.db_path = Path(os.environ.get("BZK_REVIEW_DB", PROJECT / ".local" / "reviews.sqlite3"))
         init_db(app.state.db_path)
         app.state.annotator_key = signing_key(app.state.db_path)

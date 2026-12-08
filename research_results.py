@@ -54,6 +54,10 @@ def has_disease_name(answer):
     return any(re.search(r"[^\s\ufeff]", tag) for tag in answer.get("disease_tags", ()))
 
 
+def display_disease_tags(vocabulary, tags):
+    return [vocabulary[tag]["full_name"] if tag in vocabulary else tag for tag in tags]
+
+
 def filtered_results(request):
     query = request.query_params
     disease_filter = query.get("disease", "")
@@ -95,8 +99,7 @@ def filtered_results(request):
             conclusion = {"positive": disease + "阳性", "negative": disease + "阴性",
                           "other": "其他", "disease_only": "仅填写病种"}.get(choice, "")
             archived_other = answer.get("legacy_other", {})
-            display_tags = ["ERM（macular epiretinal membrane）" if tag == "macular_epiretinal_membrane"
-                            else tag for tag in tags]
+            display_tags = display_disease_tags(state.disease_vocabulary, tags)
             rows.append({
                 "annotator": annotator, "task_id": task["id"], "number": task["number"], "patient_id": task["patient_id"],
                 "disease": disease, "eye": eye, **reference, "conclusion": conclusion,
