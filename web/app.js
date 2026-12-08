@@ -592,22 +592,35 @@ function editDistance(queryCharacters, name) {
   return previous[name.length];
 }
 
+function tagMatchPriority(query, shortName, fullName) {
+  if (shortName === query || fullName === query) return 1;
+  const words = fullName.match(/[a-z0-9]+/g) ?? [];
+  if (words.includes(query)) return 2;
+  if (query.length >= 2 && words.map(word => word[0]).join('') === query) return 2;
+  if (shortName.includes(query) || fullName.includes(query)) return 3;
+  return 4;
+}
+
 function suggestTags(text) {
   const query = text.trim().toLowerCase();
   if (!query) return [];
-  const matches = state.vocabulary.filter(entry =>
-    entry.abbreviation.toLowerCase().includes(query) || entry.full_name.toLowerCase().includes(query));
-  const candidates = matches.length ? matches : state.vocabulary;
-  const characters = Array.from(query);
-  const ranked = candidates.map(entry => {
+  const entries = state.vocabulary.map(entry => {
     const shortName = entry.abbreviation.toLowerCase();
     const fullName = entry.full_name.toLowerCase();
+    return {entry, shortName, fullName, priority: tagMatchPriority(query, shortName, fullName)};
+  });
+  // Use the entire vocabulary for spelling suggestions only when all three match tiers are empty.
+  const matches = entries.filter(item => item.priority <= 3);
+  const candidates = matches.length ? matches : entries;
+  const characters = Array.from(query);
+  const ranked = candidates.map(({entry, shortName, fullName, priority}) => {
     const shortDistance = editDistance(characters, shortName);
     const distance = shortName === fullName ? shortDistance : Math.min(shortDistance, editDistance(characters, fullName));
-    return {entry, distance};
+    return {entry, priority, distance};
   });
-  // A stable sort keeps the CSV row order for equal distances.
-  return ranked.sort((left, right) => left.distance - right.distance).map(item => item.entry);
+  // Stable sorting preserves vocabulary order within a tie.
+  ranked.sort((left, right) => left.priority - right.priority || left.distance - right.distance);
+  return ranked.map(item => item.entry);
 }
 
 function buildTagField(ctx, eye, answer, index) {
@@ -651,6 +664,7 @@ function buildTagField(ctx, eye, answer, index) {
       list.append(item);
     }
     list.hidden = false;
+    list.scrollTop = 0;
     input.setAttribute('aria-expanded', 'true');
   }
   input.addEventListener('input', () => {

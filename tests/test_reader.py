@@ -480,6 +480,14 @@ class ReadingWorkstation(unittest.TestCase):
         ])
         field.fill("diabetic retinopathy")
         expect(options.first).to_have_text("DR-1（Diabetic Retinopathy 1）")
+        # Switching queries after scrolling also brings a full-name initials match into view.
+        field.fill("retinal")
+        listbox = self.eye("OD").get_by_role("listbox")
+        listbox.evaluate("list => list.scrollTop = list.scrollHeight")
+        self.assertGreater(listbox.evaluate("list => list.scrollTop"), 0)
+        field.fill("  mH ")
+        expect(options.first).to_have_text("Macular Hole")
+        expect(options.first).to_be_in_viewport(ratio=1)
         field.fill("macular hole")
         expect(options).to_have_text(["Macular Hole", "LMH（Lamellar Macular Hole）"])
         field.fill("brv0")
@@ -487,6 +495,29 @@ class ReadingWorkstation(unittest.TestCase):
         field.fill("   ")
         expect(options).to_have_count(0)
         expect(field).to_have_attribute("aria-expanded", "false")
+
+    def test_patient_175_no_and_na_recommend_no_abnormality_first(self):
+        self.visit("patient_175")
+        field = self.fields("OD").first
+        listbox = self.eye("OD").get_by_role("listbox")
+        expected = "No Abnormality"
+        for query in ("no", "na"):
+            with self.subTest(query=query):
+                field.fill("")
+                field.fill(query)
+                first = listbox.get_by_role("option").first
+                expect(first).to_have_text(expected)
+                expect(listbox.get_by_role("option", name=expected, exact=True)).to_have_count(1)
+                self.assertEqual(listbox.evaluate("list => list.scrollTop"), 0)
+                expect(first).to_be_in_viewport(ratio=1)
+                first.click()
+                expect(field).to_have_value(expected)
+
+        expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
+        self.page.reload()
+        expect(field).to_have_value(expected)
+        for other in self.fields("OD").all()[1:] + self.fields("OS").all():
+            expect(other).to_have_value("")
 
     def test_patient_179_disease_full_names_and_no_abnormality(self):
         self.visit("patient_179")
@@ -527,6 +558,7 @@ class ReadingWorkstation(unittest.TestCase):
         left.fill("no")
         no_abnormality = self.eye("OS").get_by_role("option", name=none, exact=True)
         expect(no_abnormality).to_have_count(1)
+        expect(self.eye("OS").get_by_role("option").first).to_have_text(none)
         no_abnormality.click()
         expect(left).to_have_value(none)
         expect(complete).to_be_enabled()
