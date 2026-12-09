@@ -501,7 +501,7 @@ class ReadingWorkstation(unittest.TestCase):
                 expect(mark).to_be_visible()
                 glyph = mark.evaluate("el => getComputedStyle(el, '::before').content")
                 self.assertEqual(glyph.strip('"'), "√" if label == selected else "○")
-            condition = self.eye(side).get_by_text("请确认除BRVO以外的病种", exact=True)
+            condition = self.eye(side).get_by_text("请确认除BRVO以外的病种(如果有)", exact=True)
             expect(condition).to_have_css("font-size", "18px")
 
         for side in ("OD", "OS"):
@@ -633,7 +633,7 @@ class ReadingWorkstation(unittest.TestCase):
         field = self.fields("OD")
         positive, negative = (self.toggle("OD", "DR" + label) for label in ("阳性", "阴性"))
         normal = self.toggle("OD", "未见异常")
-        expect(right.get_by_text("请确认除DR以外的病种", exact=True)).to_be_visible()
+        expect(right.get_by_text("请确认除DR以外的病种(如果有)", exact=True)).to_be_visible()
         expect(normal).to_have_css("border-top-color", "rgb(0, 0, 0)")
         expect(right.locator(".choice-label")).to_have_text(["未见异常", "DR阳性", "DR阴性"])
 
@@ -747,7 +747,7 @@ class ReadingWorkstation(unittest.TestCase):
         for width in (1440, 1920):
             self.page.set_viewport_size({"width": width, "height": 960})
             for side in ("OD", "OS"):
-                expect(self.eye(side).get_by_text("请确认除PM-CNV以外的病种", exact=True)).to_be_visible()
+                expect(self.eye(side).get_by_text("请确认除PM-CNV以外的病种(如果有)", exact=True)).to_be_visible()
                 for abbr, full in [pm_cnv, longest]:
                     self.fields(side).fill(full)
                     label = full if abbr.casefold() == full.casefold() else f"{abbr}（{full}）"

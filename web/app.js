@@ -603,7 +603,7 @@ function bindAssessment(ctx, eye, element, answer, labels) {
   input.id = 'disease-tag-' + eye;
   input.placeholder = '输入病种简称或名称';
   title.htmlFor = input.id;
-  title.textContent = '请确认除' + ctx.task.disease + '以外的病种';
+  title.textContent = '请确认除' + ctx.task.disease + '以外的病种(如果有)';
   const list = element.querySelector('.disease-suggestions');
   const closeSuggestions = bindTagSuggestions(input, list, eye, confirm);
   const saved = answer.disease_tags.filter(value => value.trim());
