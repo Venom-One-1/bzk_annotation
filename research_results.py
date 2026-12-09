@@ -21,8 +21,7 @@ INVALID_XML_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\u
 MODALITIES = {"CFP": "彩照（CFP）", "SLO": "SLO", "OCT": "独立 OCT", "OCTA": "OCTA 结构 B 扫描"}
 COLUMNS = {
     "number": "任务序号", "patient_id": "本批患者编号", "disease": "目标疾病", "eye": "眼别",
-    "label": "魏奇杰初步标注", "conclusion": "医生结论", "other_note": "其他说明",
-    "doctor_note": "医生备注", "status": "任务审核状态", "participation": "审核参与情况",
+    "conclusion": "医生结论", "status": "任务审核状态", "participation": "审核参与情况",
     "top_source": "上排默认影像来源", "bottom_source": "下排默认影像来源",
     "top_path": "上排默认影像路径", "bottom_path": "下排默认影像路径",
     "top_date": "上排默认拍摄日期", "bottom_date": "下排默认拍摄日期",
@@ -159,7 +158,7 @@ def export_results(request):
         width = max(14, len(name) * 2 + 2)
         if key.endswith("_path"):
             width = 54
-        elif key in ("other_note", "doctor_note", "task_id"):
+        elif key == "task_id":
             width = 30
         sheet.column_dimensions[get_column_letter(i)].width = width
     data = io.BytesIO()

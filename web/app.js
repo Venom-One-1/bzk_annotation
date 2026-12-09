@@ -29,6 +29,11 @@ function selectedImages(task) {
 }
 
 async function makeSession(task) {
+  // The catalog resolves the default to an independent OCT for each eligible eye.
+  for (const {bottom} of Object.values(task.eyes)) {
+    bottom.candidates = [bottom.candidates[bottom.default_index]];
+    bottom.default_index = 0;
+  }
   const ctx = {task, selected: selectedImages(task), version: 0, saved: 0, timer: null, saving: null, conflict: false, error: '',
     confirmed: packAnswers(task.answers), sent: [], recovery: ''};
   await restoreDraft(ctx);

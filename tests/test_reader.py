@@ -1,6 +1,7 @@
 """Browser acceptance for the reading workstation. Uses an isolated SQLite file."""
 
 import csv
+import hashlib
 import json
 import os
 import re
@@ -269,6 +270,7 @@ class ReadingWorkstation(unittest.TestCase):
                         page.locator("#annotator-enter").click()
                     self.assertFalse(denied.value.ok)
                     expect(page.locator("#annotator-dialog")).to_be_visible()
+                    expect(page.locator("#annotator-enter")).to_be_enabled()
                     self.enter_username(page, self.username)
                     if destination.startswith("/research"):
                         expect(page.locator("#result-count")).to_contain_text("共 0 眼")
@@ -689,6 +691,7 @@ class ReadingWorkstation(unittest.TestCase):
         self.page.locator("#research-link").click()
         self.page.locator("#status-filter").select_option("draft")
         rows = self.page.locator(".result-row[data-patient=patient_179]")
+        expect(self.page.locator("#result-count")).to_have_text("共 2 眼 · 1 条任务")
         _, workbook = self.download_workbook(self.page.locator("#export-results").click, self.page)
         for side, values in expected_slots.items():
             row = rows.and_(self.page.locator(f"[data-eye={side}]"))
@@ -857,21 +860,44 @@ class ReadingWorkstation(unittest.TestCase):
                 expect(dialog).to_be_hidden()
                 expect(page.locator("#patient-id")).to_have_text("patient_175")
 
-    def test_03_candidate_switch_and_zoom(self):
+    def test_default_oct_and_fundus_candidates(self):
+        # Pin the displayed source paths, since both OD acquisitions in patient_209 use frame 9.
+        default_scans = {
+            "patient_175": {"OD": "20251219_100702_右眼_12.00mm_辐射扫描",
+                            "OS": "20251219_100947_左眼_12.00mm_辐射扫描"},
+            "patient_209": {"OD": "20260323_140942_右眼_12.00mm_辐射扫描"},
+        }
+        for patient, scans in default_scans.items():
+            self.visit(patient)
+            for eye, scan in scans.items():
+                with self.subTest(patient=patient, eye=eye):
+                    path = f"眼底/{patient}/OCT/{scan}/OCT_f0009.png"
+                    url = "/api/images/" + hashlib.sha256(path.encode()).hexdigest()
+                    bottom = self.slot(eye, "bottom")
+                    expect(bottom.locator(".candidate-select")).to_be_hidden()
+                    expect(bottom.locator("option").filter(has_text="OCTA")).to_have_count(0)
+                    expect(bottom.locator(".source-name")).to_have_text("独立 OCT")
+                    expect(bottom.locator(".slot-frame")).to_have_text("帧号 9")
+                    expect(bottom.locator(".slot-image")).to_have_attribute("src", url)
+                    self.check_image(eye, "bottom")
+                    bottom.locator(".image-button").click()
+                    expect(self.page.locator("#viewer-image")).to_have_attribute("src", url)
+                    self.page.locator("#viewer-image").evaluate("img => img.decode()")
+                    self.page.locator("#zoom-original").click()
+                    expect(self.page.locator("#zoom-level")).to_have_text("100%")
+                    self.page.keyboard.press("Escape")
+            expect(self.page.locator("#task-status")).to_have_text("未标注")
+        expect(self.slot("OD", "top").locator(".source-name")).to_have_text("彩照（CFP）")
+
         self.visit("patient_175")
-        bottom = self.slot("OD", "bottom")
-        expect(bottom.locator(".source-name")).to_contain_text("独立 OCT")
-        bottom.locator(".candidate-select").select_option(index=1)
-        expect(bottom.locator(".source-name")).to_contain_text("OCTA")
-        self.check_image("OD", "bottom")
-        bottom.locator(".image-button").click()
-        expect(self.page.locator("#viewer")).to_be_visible()
-        self.page.locator("#viewer-image").evaluate("img => img.decode()")
-        self.page.locator("#zoom-original").click()
-        expect(self.page.locator("#zoom-level")).to_have_text("100%")
-        self.page.keyboard.press("Escape")
-        expect(self.page.locator("#viewer")).to_be_hidden()
-        expect(self.page.locator("#task-status")).to_have_text("未标注")
+        top = self.slot("OS", "top")
+        selector = top.locator(".candidate-select")
+        expect(selector.locator("option")).to_have_count(2)
+        first_src = top.locator(".slot-image").get_attribute("src")
+        selector.select_option(index=1)
+        expect(top.locator(".slot-image")).not_to_have_attribute("src", first_src)
+        expect(top.locator(".source-name")).to_have_text("SLO")
+        self.check_image("OS", "top")
 
     def test_04_filter_and_review(self):
         self.visit("patient_175")
@@ -1154,22 +1180,32 @@ class ReadingWorkstation(unittest.TestCase):
         for field in self.fields("OD").all():
             expect(field).to_have_value("")
         expect(self.page.locator("#complete-task")).to_be_disabled()
-        self.fields("OD").nth(2).fill("新病种")
+        tags = ["Macular Hole", "Macular Edema", "第三框自填病种"]
+        for field, tag in zip(self.fields("OD").all(), tags):
+            field.fill(tag)
         self.page.locator("#complete-task").click()
         expect(self.page.locator("#patient-id")).to_have_text("patient_261")
+        reviewed = self.download_workbook(self.page.locator("#export-reviewed").click)
         self.open_named_page("/research?choice=disease_only&status=done")
         result = self.page.locator("#result-rows .result-row")
         expect(result).to_have_count(1)
         expect(result.locator(".conclusion")).to_have_text("仅填写病种")
-        _, rows = self.download_workbook(self.page.locator("#export-results").click)
+        columns, rows = self.download_workbook(self.page.locator("#export-results").click)
+        self.assertEqual((columns, rows), reviewed)
+        self.assertEqual(columns, [
+            "任务序号", "本批患者编号", "目标疾病", "眼别", "医生结论", "任务审核状态", "审核参与情况",
+            "上排默认影像来源", "下排默认影像来源", "上排默认影像路径", "下排默认影像路径",
+            "上排默认拍摄日期", "下排默认拍摄日期", "下排默认原始帧号", "任务标识",
+            "病种标签1", "病种标签2", "病种标签3", "标注者",
+        ])
+        self.assertEqual(set(rows), {("patient_260", "OD")})
         row = rows["patient_260", "OD"]
         self.assertEqual(row["医生结论"], "仅填写病种")
-        self.assertEqual(row["病种标签3"], "新病种")
-        self.assertEqual(row["医生备注"], "原医生备注")
+        self.assertEqual([row[f"病种标签{i}"] for i in (1, 2, 3)], tags)
         result.locator(".task-review-link").click()
         eye = self.eye("OD")
         expect(eye.locator(".review-conclusion")).to_have_text("仅填写病种")
-        expect(eye.locator(".review-disease-tags span")).to_have_text(["—", "—", "新病种"])
+        expect(eye.locator(".review-disease-tags span")).to_have_text(tags)
         expect(eye.locator(".review-legacy-choice")).to_have_text("其他")
         expect(eye.locator(".review-other-note")).to_have_text("原其他说明")
         expect(eye.locator(".review-doctor-note")).to_have_text("原医生备注")
@@ -1229,7 +1265,7 @@ class ReadingWorkstation(unittest.TestCase):
             patient = task["patient_id"]
             status, answers = cases.get(patient, ("未标注", {}))
             disease = "PM-CNV" if task["target_disease"] == "CNV" else task["target_disease"]
-            for side, reference in task["eyes"].items():
+            for side in task["eyes"]:
                 with self.subTest(exported_patient=patient, eye=side):
                     source = eyes[task["task_id"], side]
                     if (not source["top"]["candidates"]
@@ -1240,7 +1276,6 @@ class ReadingWorkstation(unittest.TestCase):
                     self.assertEqual(row["任务标识"], task["task_id"])
                     self.assertEqual(row["任务序号"], number)
                     self.assertEqual(row["目标疾病"], disease)
-                    self.assertEqual(row["魏奇杰初步标注"], re.sub(r"(?<!PM-)CNV", "PM-CNV", reference["qijie_label"]))
                     self.assertEqual(row["任务审核状态"], status)
                     self.assertEqual(row["审核参与情况"], "参与审核")
                     choice, tags = answers.get(side, (None, []))
@@ -1251,9 +1286,6 @@ class ReadingWorkstation(unittest.TestCase):
                     else:
                         conclusion = "仅填写病种" if any(tags) else None
                     self.assertEqual(row["医生结论"], conclusion)
-                    historic = legacy[side] if patient == "patient_187" else {}
-                    self.assertEqual(row["其他说明"] or "", historic.get("note", ""))
-                    self.assertEqual(row["医生备注"] or "", historic.get("doctor_note", ""))
                     for index in range(3):
                         expected = tags[index] if index < len(tags) else ""
                         self.assertEqual(row[f"病种标签{index + 1}"] or "", expected)
