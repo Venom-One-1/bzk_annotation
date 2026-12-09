@@ -32,7 +32,6 @@ macular retinoschisis,Macular Retinoschisis
 mild HTR,Mild Hypertensive Retinopathy
 moderate HTR,Moderate Hypertensive Retinopathy
 MRNF,Myelinated Retinal Nerve Fiber
-no abnormality,No Abnormality
 non macula drusen,Non Macula Drusen
 nonexudative AMD,Nonexudative Age Related Macular Degeneration
 optic atrophy in posterior segment,Optic Atrophy In Posterior Segment

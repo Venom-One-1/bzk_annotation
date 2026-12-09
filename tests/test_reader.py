@@ -159,6 +159,7 @@ class ReadingWorkstation(unittest.TestCase):
             os_eye = page.locator(".eye-card[data-eye=OS]")
             od.get_by_role("button", name="DR" + right, exact=True).click()
             od.get_by_role("combobox").first.fill(note)
+            od.get_by_role("combobox").first.press("Enter")
             os_eye.get_by_role("button", name="DR" + left, exact=True).click()
 
             expect(page.locator("#save-state")).to_have_text("草稿已保存")
@@ -220,7 +221,7 @@ class ReadingWorkstation(unittest.TestCase):
         expect(resumed.locator("#task-status")).to_have_text("标注中")
         expect(resumed.locator("#count-completed")).to_have_text("0")
         od = resumed.locator(".eye-card[data-eye=OD]")
-        expect(od.get_by_role("combobox").first).to_have_value("乙的右眼记录")
+        expect(od.locator(".disease-chip .tag-name")).to_have_text("乙的右眼记录")
         expect(od.get_by_role("button", name="DR阴性")).to_have_attribute("aria-pressed", "true")
 
     def test_sibling_tabs_keep_their_own_pending_edit_and_identity(self):
@@ -236,13 +237,13 @@ class ReadingWorkstation(unittest.TestCase):
             page.route(failed, lambda route: route.abort("failed"))
             field = page.locator(".eye-card[data-eye=OD]").get_by_role("combobox").first
             field.fill(note)
+            field.press("Enter")
             expect(page.locator("#save-state")).to_contain_text("保存失败")
         for page, name, note in [(second, "医生乙", "乙待恢复"), (first, "医生甲", "甲待恢复")]:
             page.unroute(failed)
             page.reload()
             expect(page.locator("#current-annotator")).to_contain_text(name)
-            field = page.locator(".eye-card[data-eye=OD]").get_by_role("combobox").first
-            expect(field).to_have_value(note)
+            expect(page.locator(".eye-card[data-eye=OD] .disease-chip .tag-name")).to_have_text(note)
             expect(page.locator("#save-state")).to_have_text("草稿已保存")
         with closing(sqlite3.connect(self.test_db)) as db:
             saved = db.execute("SELECT annotator, answers FROM reviews WHERE task_id = ?",
@@ -323,7 +324,7 @@ class ReadingWorkstation(unittest.TestCase):
                 for position in ("top", "bottom"):
                     self.check_image(side, position)
                 expect(self.slot(side, "bottom").locator(".source-name")).to_have_text("独立 OCT")
-                expect(self.fields(side)).to_have_count(3)
+                expect(self.fields(side)).to_have_count(1)
         self.visit("patient_183")
         self.page.locator("#next-task").click()
         expect(self.page.locator("#patient-id")).to_have_text("patient_185")
@@ -372,7 +373,7 @@ class ReadingWorkstation(unittest.TestCase):
             }));
         }""", [self.draft_key("BZK260824:patient_180:DR"), baseline["patient_180"], cases["patient_180"][2]])
         self.page.reload()
-        expect(self.fields("OD").first).to_have_value(cases["patient_180"][2])
+        expect(self.chips("OD")).to_have_text([cases["patient_180"][2]])
         expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
         expect(self.page.locator("#count-in-progress")).to_have_text("2")
 
@@ -380,7 +381,7 @@ class ReadingWorkstation(unittest.TestCase):
             self.visit(patient)
             expect(self.page.locator(".eye-card")).to_have_count(1)
             expect(self.eye(hidden)).to_have_count(0)
-            expect(self.fields(side).first).to_have_value(tag)
+            expect(self.chips(side)).to_have_text([tag])
             self.toggle(side, "DR阳性" if side == "OD" else "DR阴性").click()
             self.page.locator("#complete-task").click()
             expect(self.page.locator("#patient-id")).not_to_have_text(patient)
@@ -399,7 +400,7 @@ class ReadingWorkstation(unittest.TestCase):
             self.visit(patient)
             self.page.reload()
             expect(self.page.locator("#task-status")).to_have_text("已标注")
-            expect(self.fields(side).first).to_have_value(tag)
+            expect(self.chips(side)).to_have_text([tag])
             expect(self.eye(hidden)).to_have_count(0)
             self.open_named_page(f"/?task={task_id}&mode=research")
             expect(self.eye(hidden)).to_have_count(0)
@@ -418,6 +419,17 @@ class ReadingWorkstation(unittest.TestCase):
     def fields(self, side):
         return self.eye(side).locator("input[type=text][role=combobox]")
 
+    def chips(self, side):
+        return self.eye(side).locator(".disease-chip .tag-name")
+
+    def confirm_text(self, side, text):
+        field = self.fields(side)
+        field.fill(text)
+        field.press("Enter")
+
+    def remove_tag(self, side, label):
+        self.eye(side).get_by_role("button", name=f"删除 {label}", exact=True).click()
+
     def toggle(self, side, label):
         return self.eye(side).get_by_role("button", name=label, exact=True)
 
@@ -430,7 +442,7 @@ class ReadingWorkstation(unittest.TestCase):
                 expect(eye.locator("textarea, .reference, .recommendations")).to_have_count(0)
                 expect(eye.get_by_text("其他", exact=True)).to_have_count(0)
                 expect(eye).not_to_contain_text("初步标注")
-                expect(self.fields(side)).to_have_count(3)
+                expect(self.fields(side)).to_have_count(1)
         patient = self.page.locator("#patient-id")
         disease = self.page.locator("#target-disease")
         expect(disease).to_have_css("font-size", patient.evaluate("el => getComputedStyle(el).fontSize"))
@@ -451,20 +463,32 @@ class ReadingWorkstation(unittest.TestCase):
 
     def test_choice_buttons_and_disease_names_fit_at_all_widths(self):
         self.visit("patient_175")
+        for side in ("OD", "OS"):
+            self.confirm_text(side, "词表外标签")
         for width, height in ((2560, 1231), (1440, 960), (780, 960), (390, 844)):
             self.page.set_viewport_size({"width": width, "height": height})
             for side in ("OD", "OS"):
                 with self.subTest(width=width, side=side):
                     card = self.eye(side).bounding_box()
-                    for control in [self.toggle(side, "DR阳性"), self.toggle(side, "DR阴性"), *self.fields(side).all()]:
+                    for control in [self.toggle(side, "未见异常"), self.toggle(side, "DR阳性"), self.toggle(side, "DR阴性"), *self.fields(side).all()]:
                         expect(control).to_be_visible()
                         box = control.bounding_box()
                         self.assertGreaterEqual(box["x"], max(0, card["x"]) - 1)
                         self.assertLessEqual(box["x"] + box["width"], min(width, card["x"] + card["width"]) + 1)
+                    row = self.eye(side).locator(".disease-choices")
+                    controls = [control.bounding_box() for control in row.locator(":scope > *").all()]
+                    for previous, current in zip(controls, controls[1:]):
+                        horizontal_gap = current["x"] - previous["x"] - previous["width"]
+                        vertical_gap = current["y"] - previous["y"] - previous["height"]
+                        self.assertGreater(max(horizontal_gap, vertical_gap), 0)
+                    chip = row.locator(".disease-chip").bounding_box()
+                    remove = row.get_by_role("button", name="删除 词表外标签").bounding_box()
+                    self.assertLessEqual(abs(remove["y"] - chip["y"]), 2)
+                    self.assertLessEqual(abs(remove["x"] + remove["width"] - chip["x"] - chip["width"]), 2)
 
     def test_patient_176_verification_marks_and_heading_sizes(self):
         self.visit("patient_176")
-        ink_colors = {"BRVO阳性": "rgb(134, 47, 48)", "BRVO阴性": "rgb(29, 99, 68)"}
+        ink_colors = {"未见异常": "rgb(0, 0, 0)", "BRVO阳性": "rgb(134, 47, 48)", "BRVO阴性": "rgb(29, 99, 68)"}
 
         def check_eye(side, selected):
             for label, ink in ink_colors.items():
@@ -477,14 +501,13 @@ class ReadingWorkstation(unittest.TestCase):
                 expect(mark).to_be_visible()
                 glyph = mark.evaluate("el => getComputedStyle(el, '::before').content")
                 self.assertEqual(glyph.strip('"'), "√" if label == selected else "○")
-            condition = self.eye(side).locator(".doctor-note-condition")
-            expect(condition).to_have_text("（选填）" if selected else "（请确认未见异常或其他病种）")
+            condition = self.eye(side).get_by_text("请确认除BRVO以外的病种", exact=True)
             expect(condition).to_have_css("font-size", "18px")
 
         for side in ("OD", "OS"):
             eye = self.eye(side)
             expect(eye.locator("legend")).to_have_css("font-size", "18px")
-            expect(eye.locator(".doctor-note-title")).to_have_css("font-size", "18px")
+            expect(eye.locator(".assessment")).not_to_contain_text("医生备注")
             for field in self.fields(side).all():
                 expect(field).to_have_css("font-size", "18px")
             check_eye(side, None)
@@ -526,18 +549,21 @@ class ReadingWorkstation(unittest.TestCase):
         self.toggle("OS", "AMD阳性").click()
         expect(complete).to_be_disabled()
         free_text = "词表外测试病种"
-        left = self.fields("OS").nth(2)
+        left = self.fields("OS")
         left.fill(free_text)
+        expect(complete).to_be_disabled()
+        left.press("Enter")
         expect(complete).to_be_enabled()
         self.page.reload()
         expect(self.toggle("OD", "AMD阳性")).to_have_attribute("aria-pressed", "true")
         for label in ("AMD阳性", "AMD阴性"):
             expect(self.toggle("OS", label)).to_have_attribute("aria-pressed", "false")
-        expect(left).to_have_value(free_text)
+        expect(self.chips("OS")).to_have_text([free_text])
         for field in self.fields("OD").all():
             expect(field).to_have_value("")
+        self.remove_tag("OS", free_text)
         for value in ("", "　 "):
-            left.fill(value)
+            self.confirm_text("OS", value)
             expect(complete).to_be_disabled()
         expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
         endpoint = self.url + "/api/tasks/BZK260824:patient_181:AMD"
@@ -546,12 +572,12 @@ class ReadingWorkstation(unittest.TestCase):
             "revision": draft["revision"], "answers": draft["answers"], "complete": True,
         })
         self.assertEqual(rejected.status, 422)
-        left.fill(free_text)
+        self.confirm_text("OS", free_text)
         complete.click()
         expect(self.page.locator("#patient-id")).to_have_text("patient_182")
         stored = self.api.get(endpoint).json()
         self.assertEqual(stored["status"], "done")
-        self.assertEqual(stored["answers"]["OS"]["disease_tags"], ["", "", free_text])
+        self.assertEqual(stored["answers"]["OS"]["disease_tags"], [free_text, "", ""])
         self.assertIsNone(stored["answers"]["OS"]["choice"])
 
     def test_english_recommendation_matches_distances_and_ties(self):
@@ -600,184 +626,156 @@ class ReadingWorkstation(unittest.TestCase):
         expect(options).to_have_count(0)
         expect(field).to_have_attribute("aria-expanded", "false")
 
-    def test_patient_175_no_and_na_recommend_no_abnormality_first(self):
+    def test_patient_175_normal_is_exclusive_and_clears_only_its_eye(self):
         self.visit("patient_175")
-        field = self.fields("OD").first
-        listbox = self.eye("OD").get_by_role("listbox")
-        expected = "No Abnormality"
-        for query in ("no", "na"):
-            with self.subTest(query=query):
-                field.fill("")
-                field.fill(query)
-                first = listbox.get_by_role("option").first
-                expect(first).to_have_text(expected)
-                expect(listbox.get_by_role("option", name=expected, exact=True)).to_have_count(1)
-                self.assertEqual(listbox.evaluate("list => list.scrollTop"), 0)
-                expect(first).to_be_in_viewport(ratio=1)
-                first.click()
-                expect(field).to_have_value(expected)
-
-        expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
-        self.page.reload()
-        expect(field).to_have_value(expected)
-        for other in self.fields("OD").all()[1:] + self.fields("OS").all():
-            expect(other).to_have_value("")
-
-    def test_patient_179_disease_full_names_and_no_abnormality(self):
-        self.visit("patient_179")
-        dr = "Diabetic Retinopathy 1"
-        cnv = "Choroidal Neovascularization"
-        pm_cnv = "Pathologic Myopia Choroidal Neovascularization"
-        none = "No Abnormality"
-        first, second, third = self.fields("OD").all()
-        options = self.eye("OD").get_by_role("option")
         complete = self.page.locator("#complete-task")
-        for side in ("OD", "OS"):
-            expect(self.eye(side).locator(".doctor-note-condition")).to_have_text("（请确认未见异常或其他病种）")
-        expect(complete).to_be_disabled()
+        right = self.eye("OD")
+        field = self.fields("OD")
+        positive, negative = (self.toggle("OD", "DR" + label) for label in ("阳性", "阴性"))
+        normal = self.toggle("OD", "未见异常")
+        expect(right.get_by_text("请确认除DR以外的病种", exact=True)).to_be_visible()
+        expect(normal).to_have_css("border-top-color", "rgb(0, 0, 0)")
+        expect(right.locator(".choice-label")).to_have_text(["未见异常", "DR阳性", "DR阴性"])
 
-        first.fill("DR-1")
-        expect(options.first).to_have_text(f"DR-1（{dr}）")
-        options.first.click()
-        expect(first).to_have_value(dr)
-        expect(complete).to_be_disabled()
-        expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
+        self.toggle("OS", "DR阴性").click()
+        self.confirm_text("OS", "左眼独立记录")
+        positive.click()
+        field.fill("pm")
+        right.get_by_role("option", name="PM-CNV（Pathologic Myopia Choroidal Neovascularization）").click()
+        expect(field).to_have_value("PM-CNV")
+        self.confirm_text("OD", "词表外右眼病种")
+        expect(self.chips("OD")).to_have_text(["PM-CNV", "词表外右眼病种"])
+        self.remove_tag("OD", "词表外右眼病种")
         self.page.reload()
-        expect(first).to_have_value(dr)
-        self.page.locator("#next-task").click()
-        expect(self.page.locator("#patient-id")).to_have_text("patient_180")
-        self.page.locator("#prev-task").click()
-        expect(self.page.locator("#patient-id")).to_have_text("patient_179")
-        expect(first).to_have_value(dr)
-
-        left_hint = self.eye("OS").locator(".doctor-note-condition")
-        for label in ("DR阳性", "DR阴性"):
-            self.toggle("OS", label).click()
-            expect(left_hint).to_have_text("（选填）")
+        expect(self.chips("OD")).to_have_text(["PM-CNV"])
+        expect(positive).to_have_attribute("aria-pressed", "true")
+        field.fill("待确认的词")
+        normal.click()
+        for reload in (False, True):
+            if reload:
+                self.page.reload()
+            expect(normal).to_have_attribute("aria-pressed", "true")
+            glyph = normal.locator(".choice-mark").evaluate("el => getComputedStyle(el, '::before').content")
+            self.assertEqual(glyph.strip('"'), "√")
+            expect(positive).to_be_disabled()
+            expect(negative).to_be_disabled()
+            self.assertEqual(positive.evaluate("el => getComputedStyle(el).color"),
+                             negative.evaluate("el => getComputedStyle(el).color"))
+            expect(field).to_be_disabled()
+            expect(field).to_have_value("")
+            expect(self.chips("OD")).to_have_count(0)
+            expect(self.chips("OS")).to_have_text(["左眼独立记录"])
+            expect(self.toggle("OS", "DR阴性")).to_have_attribute("aria-pressed", "true")
             expect(complete).to_be_enabled()
-            self.toggle("OS", label).click()
-            expect(left_hint).to_have_text("（请确认未见异常或其他病种）")
-            expect(complete).to_be_disabled()
-        left = self.fields("OS").first
-        left.fill("no")
-        no_abnormality = self.eye("OS").get_by_role("option", name=none, exact=True)
-        expect(no_abnormality).to_have_count(1)
-        expect(self.eye("OS").get_by_role("option").first).to_have_text(none)
-        no_abnormality.click()
-        expect(left).to_have_value(none)
+        normal.click()
+        expect(positive).to_be_enabled()
+        expect(negative).to_be_enabled()
+        expect(field).to_be_enabled()
+        for button in (normal, positive, negative):
+            expect(button).to_have_attribute("aria-pressed", "false")
+        expect(complete).to_be_disabled()
+        for query in ("no", "na", "No Abnormality", "未见异常"):
+            field.fill(query)
+            expect(right.get_by_role("option", name="No Abnormality", exact=True)).to_have_count(0)
+            if query in ("No Abnormality", "未见异常"):
+                field.press("Enter")
+                expect(self.chips("OD")).to_have_count(0)
+                expect(normal).to_have_attribute("aria-pressed", "false")
+        field.fill("未列入词表的诊断")
+        expect(complete).to_be_disabled()
+        field.press("Enter")
         expect(complete).to_be_enabled()
+        self.remove_tag("OD", "未列入词表的诊断")
+        expect(complete).to_be_disabled()
 
-        second.fill("CNV")
-        expect(options).to_have_text([f"CNV（{cnv}）", f"PM-CNV（{pm_cnv}）"])
-        options.first.click()
-        expect(second).to_have_value(cnv)
-        third.fill("PM-CNV")
-        expect(options.first).to_have_text(f"PM-CNV（{pm_cnv}）")
-        third.press("ArrowDown")
-        third.press("Enter")
-        expect(third).to_have_value(pm_cnv)
-        expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
-        endpoint = self.url + "/api/tasks/BZK260824:patient_179:DR"
-        answers = self.api.get(endpoint).json()["answers"]
-        self.assertEqual(answers["OD"]["disease_tags"], [
-            "diabetic_retinopathy_1", "choroidal_neovascularization", "pathologic_myopia_choroidal_neovascularization",
-        ])
-        self.assertEqual(answers["OS"]["disease_tags"], ["no_abnormality", "", ""])
+    def test_single_field_three_confirmed_tags_and_both_exports(self):
+        self.visit("patient_179")
+        field = self.fields("OD")
+        options = self.eye("OD").get_by_role("option")
+        labels = ["DR-1", "CNV", "PM-CNV"]
+        full_names = ["Diabetic Retinopathy 1", "Choroidal Neovascularization",
+                      "Pathologic Myopia Choroidal Neovascularization"]
+        for abbreviation, full in zip(labels, full_names):
+            field.fill(abbreviation)
+            expect(options.first).to_have_text(f"{abbreviation}（{full}）")
+            if abbreviation == "PM-CNV":
+                field.press("ArrowDown")
+                field.press("Enter")
+            else:
+                options.first.click()
+            expect(field).to_have_value(abbreviation)
+        expect(self.chips("OD")).to_have_text(labels)
+        if field.is_enabled():
+            self.confirm_text("OD", "第四个病种")
+        expect(self.chips("OD")).to_have_text(labels)
+        self.remove_tag("OD", "CNV")
+        self.confirm_text("OD", "词表外名称")
+        self.toggle("OS", "未见异常").click()
         self.page.reload()
-        expected_slots = {"OD": [dr, cnv, pm_cnv], "OS": [none, "", ""]}
-        for side, values in expected_slots.items():
-            for index, value in enumerate(values):
-                expect(self.fields(side).nth(index)).to_have_value(value)
-        self.page.locator("#research-link").click()
-        self.page.locator("#status-filter").select_option("draft")
-        rows = self.page.locator(".result-row[data-patient=patient_179]")
+        expect(self.chips("OD")).to_have_text(["DR-1", "PM-CNV", "词表外名称"])
+        self.page.locator("#complete-task").click()
+        expect(self.page.locator("#patient-id")).to_have_text("patient_180")
+        reviewed = self.download_workbook(self.page.locator("#export-reviewed").click)
+        self.open_named_page("/research?status=done")
         expect(self.page.locator("#result-count")).to_have_text("共 2 眼 · 1 条任务")
-        _, workbook = self.download_workbook(self.page.locator("#export-results").click, self.page)
-        for side, values in expected_slots.items():
-            row = rows.and_(self.page.locator(f"[data-eye={side}]"))
-            expect(row.locator(".disease-tag-text")).to_have_text("\n".join(filter(None, values)))
-            saved = workbook["patient_179", side]
-            self.assertEqual([saved[f"病种标签{i}"] or "" for i in (1, 2, 3)], values)
-        rows.first.locator(".task-review-link").click()
-        for side, values in expected_slots.items():
-            expect(self.eye(side).locator(".review-disease-tags span")).to_have_text([v or "—" for v in values])
+        columns, records = self.download_workbook(self.page.locator("#export-results").click)
+        self.assertEqual((columns, records), reviewed)
+        exported_tags = [f"病种标签{i}" for i in (1, 2, 3)]
+        self.assertEqual([records["patient_179", "OD"][k] for k in exported_tags],
+                         [full_names[0], full_names[2], "词表外名称"])
+        self.assertEqual(records["patient_179", "OS"]["医生结论"], "未见异常")
+        self.assertEqual([records["patient_179", "OS"][k] for k in exported_tags], [None] * 3)
+        self.page.locator("#choice-filter").select_option("normal")
+        expect(self.page.locator(".result-row")).to_have_count(1)
+        self.page.locator(".task-review-link").click()
+        expect(self.eye("OS").locator(".review-conclusion")).to_have_text("未见异常")
+        expect(self.eye("OD").locator(".review-disease-tags span")).to_have_text(
+            [full_names[0], full_names[2], "词表外名称"])
 
-    def test_autocomplete_slots_and_single_line_entry(self):
-        self.visit("patient_181")
-        od, os_eye = self.eye("OD"), self.eye("OS")
+    def test_vocabulary_and_longest_candidate_fit_on_one_line(self):
+        self.visit("patient_182")
         catalog = self.api.get(self.url + "/api/tasks").json()
         suggestions = catalog["disease_suggestions"]
         with (ROOT / "docs/concepts.linyan59.en.txt").open(encoding="utf-8", newline="") as source:
             terms = [(row["英文简称"], row["英文全称"]) for row in csv.DictReader(source)]
-        self.assertEqual(len(terms), 60)
+        self.assertEqual(len(terms), 59)
         self.assertEqual([(row["abbreviation"], row["full_name"]) for row in suggestions], terms)
         self.assertEqual([row["key"] for row in suggestions], catalog["disease_vocabulary"])
-        old_keys = (ROOT / "docs/concepts.linyan59.txt").read_text(encoding="utf-8").splitlines()
-        self.assertEqual([row["key"] for row in suggestions if row["abbreviation"] != "PM-CNV"], old_keys)
-        for side in ("OD", "OS"):
-            expect(self.fields(side)).to_have_count(3)
-            for field in self.fields(side).all():
-                expect(field).to_be_visible()
-                expect(field).to_have_css("font-size", "18px")
-        first, second, third = self.fields("OD").all()
-        for query in ("e", "E"):
-            first.fill(query)
-            option = od.get_by_role("option", name=re.compile("ERM.*macular epiretinal membrane", re.I))
-            expect(option).to_be_visible()
-            visible = option.evaluate("""el => {
-                const item = el.getBoundingClientRect(), list = el.parentElement.getBoundingClientRect();
-                return item.top >= list.top && item.bottom <= list.bottom;
-            }""")
-            self.assertTrue(visible, "ERM 应在滚动候选列表前就可见")
-            expect(option).to_have_css("font-size", "18px")
-            option.click()
-            expect(first).to_have_value("Macular Epiretinal Membrane")
-        second.fill("edem")
-        od.get_by_role("option", name="ME（Macular Edema）", exact=True).click()
-        third.fill("Rare clinician-entered disease")
-        third.press("Enter")
-        expect(third).to_have_value("Rare clinician-entered disease")
-        expect(os_eye.locator(".assessment").get_by_role("option")).to_have_count(0)
-        self.toggle("OS", "AMD阴性").click()
-        expect(self.page.locator("#complete-task")).to_be_enabled()
-        third.press("Enter")
-        expect(self.page.locator("#patient-id")).to_have_text("patient_181")
-        expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
-        self.page.reload()
-        expect(first).to_have_value("Macular Epiretinal Membrane")
-        expect(second).to_have_value("Macular Edema")
-        expect(third).to_have_value("Rare clinician-entered disease")
-        endpoint = self.url + "/api/tasks/BZK260824:patient_181:AMD"
-        draft = self.api.get(endpoint).json()
-        self.assertEqual(draft["answers"]["OD"]["disease_tags"], [
-            "macular_epiretinal_membrane", "macular_edema", "Rare clinician-entered disease",
-        ])
-        self.assertEqual(draft["answers"]["OS"]["disease_tags"], ["", "", ""])
-        self.assertEqual(draft["status"], "draft")
-        self.page.locator("#research-link").click()
-        self.page.locator("#status-filter").select_option("draft")
-        row = self.page.locator(".result-row[data-patient=patient_181][data-eye=OD]")
-        labels = ["Macular Epiretinal Membrane", "Macular Edema", "Rare clinician-entered disease"]
-        for label in labels:
-            expect(row.locator(".disease-tag-text")).to_contain_text(label)
-        _, workbook = self.download_workbook(self.page.locator("#export-results").click, self.page)
-        saved = workbook["patient_181", "OD"]
-        self.assertEqual([saved[f"病种标签{i}"] for i in (1, 2, 3)], labels)
-        row.locator(".task-review-link").click()
-        expect(self.eye("OD").locator(".review-disease-tags span")).to_have_text(labels)
+        self.assertNotIn("No Abnormality", [name for _, name in terms])
+        longest = max(terms, key=lambda term: len(term[1]))
+        pm_cnv = next(term for term in terms if term[0] == "PM-CNV")
+        for width in (1440, 1920):
+            self.page.set_viewport_size({"width": width, "height": 960})
+            for side in ("OD", "OS"):
+                expect(self.eye(side).get_by_text("请确认除PM-CNV以外的病种", exact=True)).to_be_visible()
+                for abbr, full in [pm_cnv, longest]:
+                    self.fields(side).fill(full)
+                    label = full if abbr.casefold() == full.casefold() else f"{abbr}（{full}）"
+                    option = self.eye(side).get_by_role("option", name=label, exact=True)
+                    expect(option).to_be_visible()
+                    metrics = option.evaluate("""el => {
+                        const range = document.createRange();
+                        range.selectNodeContents(el);
+                        const text = range.getBoundingClientRect(), list = el.parentElement.getBoundingClientRect();
+                        return [range.getClientRects().length, text.left, text.right, list.left, list.right,
+                            document.documentElement.clientWidth];
+                    }""")
+                    lines, left, right, start, end, viewport = metrics
+                    self.assertEqual(lines, 1, (width, side, label, metrics))
+                    self.assertGreaterEqual(left, max(0, start) - 1)
+                    self.assertLessEqual(right, min(viewport, end) + 1, (width, side, label, metrics))
 
     def test_single_eye_disease_only_review(self):
         self.visit("patient_260")
         expect(self.eye("OS")).to_have_count(0)
-        expect(self.fields("OD")).to_have_count(3)
+        expect(self.fields("OD")).to_have_count(1)
         complete = self.page.locator("#complete-task")
         expect(complete).to_be_disabled()
-        self.fields("OD").nth(1).fill("右眼词表外病种")
-        expect(complete).to_be_enabled()
+        self.confirm_text("OD", "右眼词表外病种")
         complete.click()
         expect(self.page.locator("#patient-id")).to_have_text("patient_261")
         self.visit("patient_260")
-        expect(self.fields("OD").nth(1)).to_have_value("右眼词表外病种")
+        expect(self.chips("OD")).to_have_text(["右眼词表外病种"])
         expect(self.page.locator("#task-status")).to_have_text("已标注")
         saved = self.api.get(self.url + "/api/tasks/BZK260824:patient_260:DR").json()
         self.assertEqual(set(saved["answers"]), {"OD"})
@@ -908,8 +906,8 @@ class ReadingWorkstation(unittest.TestCase):
         number = self.page.locator("#task-number").inner_text()
         expect(self.page.locator("#complete-task")).to_be_disabled()
         expect(self.page.locator("#complete-task")).to_be_disabled()
-        self.fields("OD").first.fill("未见异常")
-        # Immediate navigation must flush the final keystrokes as well as the choice.
+        self.toggle("OD", "未见异常").click()
+        # Immediate navigation must persist the last choice.
         self.page.locator("#prev-task").click()
         expect(self.page.locator("#patient-id")).not_to_have_text("patient_260")
         self.page.locator("#status-filter").select_option(label="标注中")
@@ -917,7 +915,7 @@ class ReadingWorkstation(unittest.TestCase):
         self.page.locator(".task-row").click()
         expect(self.page.locator("#patient-id")).to_have_text("patient_260")
         expect(self.page.locator("#task-number")).to_have_text(number)
-        expect(self.fields("OD").first).to_have_value("未见异常")
+        expect(self.toggle("OD", "未见异常")).to_have_attribute("aria-pressed", "true")
         expect(self.page.locator("#prev-task")).to_be_disabled()
         expect(self.page.locator("#next-task")).to_be_disabled()
         self.page.locator("#complete-task").click()
@@ -928,7 +926,7 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#task-status")).to_have_text("已标注")
         self.page.reload()
         self.visit("patient_260")
-        expect(self.fields("OD").first).to_have_value("未见异常")
+        expect(self.toggle("OD", "未见异常")).to_have_attribute("aria-pressed", "true")
         expect(self.page.locator("#task-status")).to_have_text("已标注")
 
     def test_05_active_draft_in_filtered_list(self):
@@ -951,11 +949,11 @@ class ReadingWorkstation(unittest.TestCase):
         expect(complete).to_be_disabled()
         self.fields("OS").first.fill("　 ")
         expect(complete).to_be_disabled()
-        self.fields("OS").first.fill("未见异常")
+        self.toggle("OS", "未见异常").click()
         expect(complete).to_be_enabled()
         self.toggle("OD", "DR阴性").click()
         expect(complete).to_be_disabled()
-        self.fields("OD").first.fill("前膜")
+        self.confirm_text("OD", "前膜")
         expect(complete).to_be_enabled()
         with self.page.expect_response(lambda r: r.request.method == "PUT"
                                        and r.url.endswith("/review")
@@ -968,13 +966,13 @@ class ReadingWorkstation(unittest.TestCase):
         self.visit("patient_310")
         expect(self.eye("OS")).to_have_count(0)
         expect(self.page.locator("#complete-task")).to_be_disabled()
-        self.fields("OD").first.fill("未见异常")
+        self.toggle("OD", "未见异常").click()
         expect(self.page.locator("#complete-task")).to_be_enabled()
 
     def test_stage3_unsent_edit_survives_reload_and_navigation(self):
         self.visit("patient_197")
         note = self.fields("OD").first
-        note.fill("原草稿")
+        self.confirm_text("OD", "原草稿")
         expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
 
         # Stall writes in this document only. The next load can reach the real server.
@@ -993,37 +991,36 @@ class ReadingWorkstation(unittest.TestCase):
         self.page.wait_for_function("window.heldWrites === 1")
         self.page.on("dialog", lambda dialog: dialog.accept())
 
-        self.fields("OD").nth(1).fill("右眼补记")
-        # Enter the last characters and reload in the same event-loop turn,
-        # before the text debounce can fire and while an older write is pending.
+        self.confirm_text("OD", "右眼补记")
+        # Confirm a tag and reload in one event-loop turn while an older write is pending.
         with self.page.expect_navigation(wait_until="domcontentloaded"):
             note.evaluate("""field => {
                 field.value = '刷新前最后一笔';
                 field.dispatchEvent(new Event('input', {bubbles: true}));
+                field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
                 location.reload();
             }""")
         expect(self.page.locator("#patient-id")).to_have_text("patient_197")
         expect(self.eye("OD").locator("button[aria-pressed=true]")).to_have_count(0)
-        expect(self.fields("OD").first).to_have_value("刷新前最后一笔")
-        expect(self.fields("OD").nth(1)).to_be_visible()
-        expect(self.fields("OD").nth(1)).to_have_value("右眼补记")
+        expect(self.chips("OD")).to_have_text(["原草稿", "右眼补记", "刷新前最后一笔"])
         expect(self.eye("OS").get_by_role("button", name=re.compile("阴性$"))).to_have_attribute("aria-pressed", "true")
         expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
         task_id = self.page.locator(".task-row[aria-current=true]").get_attribute("data-task")
         detail_url = self.url + "/api/tasks/" + task_id
         persisted = self.api.get(detail_url).json()
         self.assertEqual(persisted["status"], "draft")
-        self.assertEqual(persisted["answers"]["OD"]["disease_tags"], ["刷新前最后一笔", "右眼补记", ""])
+        self.assertEqual(persisted["answers"]["OD"]["disease_tags"], ["原草稿", "右眼补记", "刷新前最后一笔"])
         self.assertEqual(persisted["answers"]["OS"]["choice"], "negative")
 
-        note.fill("切换前补记")
+        self.remove_tag("OD", "原草稿")
+        self.confirm_text("OD", "切换前补记")
         self.page.locator(".task-row[data-patient=patient_201]").click()
         expect(self.page.locator("#patient-id")).to_have_text("patient_201")
         self.page.locator(".task-row[data-patient=patient_197]").click()
         expect(self.page.locator("#patient-id")).to_have_text("patient_197")
-        expect(note).to_have_value("切换前补记")
+        expect(self.chips("OD")).to_have_text(["右眼补记", "刷新前最后一笔", "切换前补记"])
         expect(self.eye("OS").get_by_role("button", name=re.compile("阴性$"))).to_have_attribute("aria-pressed", "true")
-        self.assertEqual(self.api.get(detail_url).json()["answers"]["OD"]["disease_tags"][0], "切换前补记")
+        self.assertEqual(self.api.get(detail_url).json()["answers"]["OD"]["disease_tags"][2], "切换前补记")
 
     def seed_review(self, task, *, complete):
         endpoint = f"{self.url}/api/tasks/{task['id']}"
@@ -1123,7 +1120,7 @@ class ReadingWorkstation(unittest.TestCase):
         })
         self.assertTrue(response.ok)
         self.page.reload()
-        expect(self.fields("OD").first).to_have_value("另一窗口的病种")
+        expect(self.chips("OD")).to_have_text(["另一窗口的病种"])
         expect(self.page.locator("#save-state")).to_contain_text("核对")
         self.assertEqual(self.api.get(endpoint).json()["answers"]["OD"]["disease_tags"], remote["OD"]["disease_tags"])
 
@@ -1181,8 +1178,8 @@ class ReadingWorkstation(unittest.TestCase):
             expect(field).to_have_value("")
         expect(self.page.locator("#complete-task")).to_be_disabled()
         tags = ["Macular Hole", "Macular Edema", "第三框自填病种"]
-        for field, tag in zip(self.fields("OD").all(), tags):
-            field.fill(tag)
+        for tag in tags:
+            self.confirm_text("OD", tag)
         self.page.locator("#complete-task").click()
         expect(self.page.locator("#patient-id")).to_have_text("patient_261")
         reviewed = self.download_workbook(self.page.locator("#export-reviewed").click)
@@ -1220,7 +1217,7 @@ class ReadingWorkstation(unittest.TestCase):
         cases = {
             "patient_187": ("已标注", {"OD": ("positive", []), "OS": ("other", [])}),
             "patient_188": ("标注中", {"OS": ("negative", ["左眼核对"])}),
-            "patient_260": ("已标注", {"OD": (None, ["", "=词表外病种"])}),
+            "patient_260": ("已标注", {"OD": (None, ["=词表外病种"])}),
             "patient_233": ("已标注", {"OD": ("negative", ["参考结构帧"]), "OS": ("positive", [])}),
             "patient_310": ("标注中", {"OD": (None, ["下次复查"])}),
         }
@@ -1236,8 +1233,8 @@ class ReadingWorkstation(unittest.TestCase):
                     if choice:
                         label = "阳性" if choice == "positive" else "阴性"
                         self.eye(side).get_by_role("button", name=re.compile(label + "$")).click()
-                    for index, tag in enumerate(tags):
-                        self.fields(side).nth(index).fill(tag)
+                    for tag in tags:
+                        self.confirm_text(side, tag)
                 if patient == "patient_187":
                     continue
                 if status == "已标注":
@@ -1343,11 +1340,12 @@ class ReadingWorkstation(unittest.TestCase):
         self.visit("patient_260")
         eye = self.eye("OD")
         expect(self.page.locator("#research-link")).to_have_text("标注结果")
-        self.fields("OD").nth(2).fill("未见异常")
-        # Open results before the text debounce to exercise the last-edit flush.
+        self.confirm_text("OD", "右眼备注")
+        # Open results in the same turn as the last confirmation to exercise the flush.
         self.fields("OD").first.evaluate("""field => {
             field.value = '服务器已保存';
             field.dispatchEvent(new Event('input', {bubbles: true}));
+            field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
             document.querySelector('#research-link').click();
         }""")
         expect(self.page.get_by_role("heading", level=1)).to_have_text("标注结果")
@@ -1355,7 +1353,7 @@ class ReadingWorkstation(unittest.TestCase):
         task_id = "BZK260824:patient_260:DR"
         endpoint = self.url + "/api/tasks/" + task_id
         persisted = self.api.get(endpoint).json()
-        self.assertEqual(persisted["answers"]["OD"]["disease_tags"], ["服务器已保存", "", "未见异常"])
+        self.assertEqual(persisted["answers"]["OD"]["disease_tags"], ["右眼备注", "服务器已保存", ""])
         for field, value in (("disease", "DR"), ("status", "draft"), ("choice", "disease_only")):
             self.page.locator(f"#{field}-filter").select_option(value)
         result = self.page.locator("#result-rows .result-row")
@@ -1384,7 +1382,7 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#patient-id")).to_have_text("patient_260")
         expect(self.page.get_by_text("阅片回看", exact=True)).to_be_visible()
         expect(eye.locator(".review-conclusion")).to_have_text("仅填写病种")
-        expect(eye.locator(".review-disease-tags")).to_contain_text("未见异常")
+        expect(eye.locator(".review-disease-tags")).to_contain_text("右眼备注")
         expect(eye.locator(".review-disease-tags")).to_contain_text("服务器已保存")
         expect(eye.locator("input,textarea")).to_have_count(0)
         expect(self.page.locator("#complete-task")).to_be_hidden()
@@ -1440,10 +1438,11 @@ class ReadingWorkstation(unittest.TestCase):
         select = self.page.locator("#status-filter")
 
         def edit_then_export(text):
-            # Fire both events in the same JS turn, before the 300 ms debounce.
+            # Confirm the label and export within the same JS turn.
             self.fields("OD").first.evaluate("""(field, note) => {
                 field.value = note;
                 field.dispatchEvent(new Event('input', {bubbles: true}));
+                field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
                 document.querySelector('#export-reviewed').click();
             }""", text)
 

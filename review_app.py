@@ -24,7 +24,7 @@ from starlette.staticfiles import StaticFiles
 from annotator_access import AnnotatorAccess, signing_key
 from research_results import (
     HISTORICAL_ANNOTATOR, default_sources, display_disease_tags, export_results,
-    has_disease_name, read_scoped_reviews, research_results, scoped_review,
+    has_disease_name, has_only_normal_tags, is_no_abnormality, read_scoped_reviews, research_results, scoped_review,
 )
 
 
@@ -278,15 +278,17 @@ def validate_review(body, task):
         if "disease_tags" in answer:
             # Clients may echo read-only legacy fields from task_detail. Only the
             # current choice and the three text slots are writable in this format.
-            if answer.keys() - (legacy_fields | {"disease_tags", "legacy_other"}):
+            if answer.keys() - (legacy_fields | {"disease_tags", "legacy_other", "unresolved_normal_tag"}):
                 raise HTTPException(422, f"{eye} 的标注格式不正确")
-            if choice not in (None, "positive", "negative"):
+            if choice not in (None, "normal", "positive", "negative"):
                 raise HTTPException(422, f"{eye} 的选择无效")
             tags = answer["disease_tags"]
             if (not isinstance(tags, list) or len(tags) != 3
                     or any(not isinstance(tag, str) or re.search(r"[\r\n\v\f\x85\u2028\u2029]", tag)
                            for tag in tags)):
-                raise HTTPException(422, f"{eye} 的三个病种输入框必须分别为单行文本")
+                raise HTTPException(422, f"{eye} 的病种标签需以三个单行文本字段提交")
+            if choice == "normal" and any(tags):
+                raise HTTPException(422, f"{eye} 的未见异常与病种标签互斥")
             continue
         # An open tab can still have an unsent draft from the previous interface.
         if answer.keys() - legacy_fields or not isinstance(answer.get("note"), str):
@@ -323,9 +325,20 @@ def write_review(path, task, body, annotator):
             if previous["choice"] == "other" and incoming["choice"] != "other":
                 answer["legacy_other"] = {"choice": "other", "note": previous["note"]}
                 answer["note"] = ""
+            answer.pop("unresolved_normal_tag", None)
+            normal_tags = [tag for tag in answer["disease_tags"] if is_no_abnormality(tag)]
+            if normal_tags:
+                # An old mixed finding may survive a draft save (even on the other eye).
+                # Only allow existing instances and require explicit resolution before review.
+                previous_tags = previous["disease_tags"]
+                if body["complete"] or any(normal_tags.count(tag) > previous_tags.count(tag) for tag in normal_tags):
+                    raise HTTPException(422, f"{eye} 请使用“未见异常”按钮，或删除旧的未见异常标签")
+                if has_only_normal_tags(answer):
+                    # Removing the last conflicting disease isn't a click on the normal button.
+                    answer["unresolved_normal_tag"] = True
             if body["complete"] and (answer["choice"] == "other" or
                                      (answer["choice"] is None and not has_disease_name(answer))):
-                raise HTTPException(422, f"请为 {eye} 选择阳性或阴性，或在医生备注中确认未见异常或填写其他病种")
+                raise HTTPException(422, f"请为 {eye} 选择未见异常、阳性或阴性，或确认至少一个其他病种")
             answers[eye] = answer
         if body["complete"]:
             next_status = "done"
@@ -340,8 +353,9 @@ def write_review(path, task, body, annotator):
             next_status = "new"
         if status != next_status or answers != old_answers:
             revision += 1
-            # A previous version may have saved the other eye; retain its exact payload.
-            stored_answers.update(answers)
+            # Preserve the exact raw payload of excluded or untouched historical eyes.
+            stored_answers.update({eye: answer for eye, answer in answers.items()
+                                   if eye not in stored_answers or answer != old_answers[eye]})
             db.execute("""INSERT INTO reviews(annotator, task_id, revision, status, answers) VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(annotator, task_id) DO UPDATE SET revision=excluded.revision, status=excluded.status,
                     answers=excluded.answers, updated_at=CURRENT_TIMESTAMP""",

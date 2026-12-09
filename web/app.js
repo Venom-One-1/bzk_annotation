@@ -61,7 +61,7 @@ function cacheDraft(ctx) {
   try {
     if (ctx.saved === ctx.version) sessionStorage.removeItem(key);
     else sessionStorage.setItem(key, JSON.stringify({
-      revision: ctx.task.revision, status: ctx.task.status, base: ctx.confirmed,
+      tagEditor: true, revision: ctx.task.revision, status: ctx.task.status, base: ctx.confirmed,
       sent: ctx.sent, latest: packAnswers(ctx.task.answers)
     }));
   } catch {
@@ -75,7 +75,7 @@ function knownWrite(server, revision, sent) {
 }
 
 function describeDraft(ctx, answers) {
-  const labels = {positive: ctx.task.disease + '阳性', negative: ctx.task.disease + '阴性', other: '其他'};
+  const labels = {normal: '未见异常', positive: ctx.task.disease + '阳性', negative: ctx.task.disease + '阴性', other: '其他'};
   return Object.entries(answers).map(([eye, a]) => {
     const values = [labels[a.choice] || '未选阳性或阴性', ...(a.disease_tags || []).map(displayTag),
       a.note, a.doctor_note, ...(a.selected_labels || [])];
@@ -133,6 +133,25 @@ async function restoreLegacyDraft(ctx, pending, latest) {
   }
 }
 
+function isNormalTag(value) {
+  const name = value.toLowerCase().replace(/[\s_]+/g, ' ').trim();
+  return name === 'no abnormality' || name === '未见异常';
+}
+
+// Pending snapshots from the three-input form must match the server's view of legacy normal-only answers.
+function restoreNormalChoice(snapshot, stored) {
+  const answers = JSON.parse(snapshot);
+  for (const [eye, answer] of Object.entries(answers)) {
+    if (stored[eye]?.unresolved_normal_tag) continue;
+    const tags = answer.disease_tags.filter(tag => tag.trim());
+    if (answer.choice === null && tags.length && tags.every(isNormalTag)) {
+      answer.choice = 'normal';
+      answer.disease_tags = ['', '', ''];
+    }
+  }
+  return JSON.stringify(answers);
+}
+
 async function restoreDraft(ctx) {
   const task = ctx.task;
   try {
@@ -159,9 +178,15 @@ async function restoreDraft(ctx) {
       await restoreLegacyDraft(ctx, pending, answers);
       return;
     }
+    if (!pending.tagEditor) {
+      pending.base = restoreNormalChoice(pending.base, task.answers);
+      pending.sent = pending.sent.map(snapshot => restoreNormalChoice(snapshot, task.answers));
+      pending.latest = restoreNormalChoice(pending.latest, task.answers);
+      answers = JSON.parse(pending.latest);
+    }
     if (!eyes.every(eye => {
       const a = answers[eye];
-      return [null, 'positive', 'negative'].includes(a.choice) && Array.isArray(a.disease_tags) &&
+      return [null, 'normal', 'positive', 'negative'].includes(a.choice) && Array.isArray(a.disease_tags) &&
         a.disease_tags.length === 3 && a.disease_tags.every(value => typeof value === 'string');
     })) return;
     const sameBase = pending.revision === task.revision && pending.status === task.status &&
@@ -185,9 +210,11 @@ async function restoreDraft(ctx) {
 }
 
 function canComplete(ctx) {
-  return Object.values(ctx.task.answers).every(answer =>
-    answer.choice === 'positive' || answer.choice === 'negative' ||
-    answer.disease_tags.some(name => name.trim()));
+  return Object.values(ctx.task.answers).every(answer => {
+    const tags = answer.disease_tags.filter(name => name.trim());
+    if (answer.choice === 'normal') return !tags.length;
+    return !tags.some(isNormalTag) && (answer.choice === 'positive' || answer.choice === 'negative' || tags.length > 0);
+  });
 }
 
 function clearTimer(ctx) {
@@ -530,7 +557,7 @@ function buildEye(ctx, eye, readOnly) {
   element.dataset.eye = eye;
   element.querySelector('.eye-title').textContent = eyeNames[eye];
   element.querySelector('.eye-code').textContent = eye;
-  const labels = {positive: ctx.task.disease + '阳性', negative: ctx.task.disease + '阴性'};
+  const labels = {normal: '未见异常', positive: ctx.task.disease + '阳性', negative: ctx.task.disease + '阴性'};
   if (readOnly) {
     const reference = cloneTemplate('research-reference-template');
     reference.querySelector('.reference-label').textContent = details.label;
@@ -568,13 +595,79 @@ function buildEye(ctx, eye, readOnly) {
 }
 
 function bindAssessment(ctx, eye, element, answer, labels) {
-  const buttons = element.querySelectorAll('.disease-choices button');
-  const hint = element.querySelector('.doctor-note-condition');
-  function showSelection() {
-    for (const button of buttons) button.setAttribute('aria-pressed', String(answer.choice === button.value));
-    hint.textContent = labels[answer.choice] ? '（选填）' : '（请确认未见异常或其他病种）';
+  const row = element.querySelector('.disease-choices');
+  const buttons = row.querySelectorAll('.choice-label');
+  const input = element.querySelector('.disease-tag');
+  const feedback = element.querySelector('.tag-feedback');
+  const title = element.querySelector('.doctor-note-title');
+  input.id = 'disease-tag-' + eye;
+  input.placeholder = '输入病种简称或名称';
+  title.htmlFor = input.id;
+  title.textContent = '请确认除' + ctx.task.disease + '以外的病种';
+  const list = element.querySelector('.disease-suggestions');
+  const closeSuggestions = bindTagSuggestions(input, list, eye, confirm);
+  const saved = answer.disease_tags.filter(value => value.trim());
+  input.value = displayTag(saved.at(-1) || '');
+
+  function render() {
+    const normal = answer.choice === 'normal';
+    for (const button of buttons) {
+      button.disabled = normal && button.value !== 'normal';
+      button.setAttribute('aria-pressed', String(button.value === answer.choice));
+    }
+    row.querySelectorAll('.disease-chip').forEach(chip => chip.remove());
+    for (const [index, value] of answer.disease_tags.entries()) {
+      if (!value.trim()) continue;
+      const chip = document.createElement('span');
+      chip.className = 'disease-chip';
+      const name = document.createElement('span');
+      name.className = 'tag-name';
+      name.textContent = displayTag(value);
+      const remove = document.createElement('button');
+      remove.className = 'remove-tag';
+      remove.type = 'button';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', '删除 ' + name.textContent);
+      remove.addEventListener('click', () => {
+        answer.disease_tags.splice(index, 1);
+        answer.disease_tags.push('');
+        if (input.value === name.textContent) input.value = '';
+        render();
+        input.focus();
+        markEdited(ctx, 0);
+      });
+      chip.append(name, remove);
+      row.append(chip);
+    }
+    const full = answer.disease_tags.every(value => value.trim());
+    input.disabled = normal || full;
+    if (answer.disease_tags.some(isNormalTag)) {
+      feedback.textContent = '请删除历史未见异常标签，或点击“未见异常”确认本眼结论。';
+    } else {
+      feedback.textContent = full ? '已确认三个病种，删除一个标签后可继续添加。' : '';
+    }
   }
-  showSelection();
+
+  function confirm(typed, entry) {
+    if (input.disabled || !typed) return;
+    if (isNormalTag(typed)) {
+      feedback.textContent = '请点击“未见异常”按钮确认。';
+      return;
+    }
+    const value = entry ? entry.key : typed;
+    const name = entry ? entry.abbreviation : typed;
+    const current = answer.disease_tags.filter(tag => tag.trim());
+    if (!current.some(tag => displayTag(tag).toLowerCase() === name.toLowerCase())) {
+      current.push(value);
+      while (current.length < 3) current.push('');
+      answer.disease_tags = current;
+      markEdited(ctx, 0);
+    }
+    input.value = name;
+    render();
+    if (!input.disabled) input.select();
+  }
+
   for (const button of buttons) {
     const mark = document.createElement('span');
     mark.className = 'choice-mark';
@@ -582,18 +675,21 @@ function bindAssessment(ctx, eye, element, answer, labels) {
     button.replaceChildren(mark, labels[button.value]);
     button.addEventListener('click', () => {
       answer.choice = answer.choice === button.value ? null : button.value;
-      showSelection();
+      if (answer.choice === 'normal') {
+        answer.disease_tags = ['', '', ''];
+        input.value = '';
+      }
+      closeSuggestions();
+      render();
       markEdited(ctx, 0);
     });
   }
-  const fields = element.querySelector('.disease-tag-fields');
-  answer.disease_tags.forEach((_, index) => {
-    fields.append(buildTagField(ctx, eye, answer, index));
-  });
+  render();
 }
 
 function displayTag(value) {
-  return state.vocabulary.find(entry => entry.key === value)?.full_name ?? value;
+  if (isNormalTag(value)) return 'No Abnormality';
+  return state.vocabulary.find(entry => entry.key === value)?.abbreviation ?? value;
 }
 
 function editDistance(queryCharacters, name) {
@@ -641,16 +737,9 @@ function suggestTags(text) {
   return ranked.map(item => item.entry);
 }
 
-function buildTagField(ctx, eye, answer, index) {
-  const slot = cloneTemplate('disease-tag-template');
-  const input = slot.querySelector('input');
-  const list = slot.querySelector('ul');
-  const name = '病种 ' + (index + 1);
-  input.value = displayTag(answer.disease_tags[index]);
-  input.placeholder = name;
-  input.setAttribute('aria-label', eyeNames[eye] + '医生备注 · ' + name);
-  list.id = 'tag-options-' + eye + '-' + index;
-  list.setAttribute('aria-label', name + '候选');
+function bindTagSuggestions(input, list, eye, confirm) {
+  list.id = 'tag-options-' + eye;
+  list.setAttribute('aria-label', eyeNames[eye] + '病种候选');
   input.setAttribute('aria-controls', list.id);
   let active = -1;
 
@@ -662,10 +751,8 @@ function buildTagField(ctx, eye, answer, index) {
     input.removeAttribute('aria-activedescendant');
   }
   function choose(entry) {
-    answer.disease_tags[index] = entry.key;
-    input.value = entry.full_name;
     close();
-    markEdited(ctx, 0);
+    confirm(entry.abbreviation, entry);
   }
   function showMatches() {
     close();
@@ -688,8 +775,6 @@ function buildTagField(ctx, eye, answer, index) {
   input.addEventListener('input', () => {
     const singleLine = input.value.replace(/[\r\n\v\f\u0085\u2028\u2029]+/g, ' ');
     if (input.value !== singleLine) input.value = singleLine;
-    answer.disease_tags[index] = singleLine;
-    markEdited(ctx, 300);
     showMatches();
   });
   input.addEventListener('blur', close);
@@ -698,7 +783,14 @@ function buildTagField(ctx, eye, answer, index) {
     if (event.key === 'Enter') {
       event.preventDefault();
       if (active >= 0) list.children[active].click();
-      else close();
+      else {
+        const typed = input.value.trim();
+        const query = typed.toLowerCase();
+        const exact = state.vocabulary.find(entry =>
+          entry.abbreviation.toLowerCase() === query || entry.full_name.toLowerCase() === query);
+        close();
+        confirm(typed, exact);
+      }
     } else if (event.key === 'Escape' && !list.hidden) {
       event.preventDefault();
       close();
@@ -715,7 +807,7 @@ function buildTagField(ctx, eye, answer, index) {
       options[active].scrollIntoView({block: 'nearest'});
     }
   });
-  return slot;
+  return close;
 }
 
 function displayStatus(value) {

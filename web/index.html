@@ -79,21 +79,19 @@
       <fieldset class="assessment">
         <legend>人工核验</legend>
         <div class="disease-choices">
+          <button type="button" class="choice-label" value="normal" aria-pressed="false">未见异常</button>
           <button type="button" class="choice-label" value="positive" aria-pressed="false">阳性</button>
           <button type="button" class="choice-label" value="negative" aria-pressed="false">阴性</button>
         </div>
-        <p class="doctor-note-title">医生备注<span class="doctor-note-condition"></span></p>
-        <div class="disease-tag-fields" role="group" aria-label="医生备注"></div>
+        <label class="doctor-note-title"></label>
+        <div class="disease-tag-slot">
+          <input class="disease-tag" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+          <ul class="disease-suggestions" role="listbox" hidden></ul>
+        </div>
+        <p class="tag-feedback" role="status"></p>
       </fieldset>
       <div class="image-slots"></div>
     </article>
-  </template>
-
-  <template id="disease-tag-template">
-    <div class="disease-tag-slot">
-      <input class="disease-tag" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false">
-      <ul class="disease-suggestions" role="listbox" hidden></ul>
-    </div>
   </template>
 
   <template id="research-reference-template">
@@ -109,7 +107,7 @@
   <template id="review-summary-template">
     <dl class="review-summary" aria-label="已保存的人工核验结果">
       <div><dt>医生结论</dt><dd class="review-conclusion"></dd></div>
-      <div><dt>医生备注</dt><dd class="review-disease-tags"></dd></div>
+      <div><dt>其他病种</dt><dd class="review-disease-tags"></dd></div>
       <div hidden><dt>历史结论</dt><dd class="review-legacy-choice"></dd></div>
       <div hidden><dt>历史其他说明</dt><dd class="review-other-note"></dd></div>
       <div hidden><dt>历史医生备注</dt><dd class="review-doctor-note"></dd></div>

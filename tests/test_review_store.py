@@ -24,6 +24,8 @@ class DiseaseDisplayTests(unittest.TestCase):
     def test_saved_legacy_keys_display_full_names_alongside_free_text(self):
         docs = Path(__file__).resolve().parents[1] / "docs"
         vocabulary = read_disease_vocabulary(docs / "concepts.linyan59.en.txt")
+        self.assertNotIn("no_abnormality", vocabulary)
+        self.assertEqual(display_disease_tags(vocabulary, ["no_abnormality"]), ["No Abnormality"])
         self.assertEqual(display_disease_tags(vocabulary, ["dr_stable_after_laser", "tigroid", "my Free Text"]),
                          ["Diabetic Retinopathy Stable After Laser", "Tigroid Fundus", "my Free Text"])
 
@@ -93,6 +95,51 @@ class ReviewStoreTests(unittest.TestCase):
         self.assert_rejected(draft, 2, True, 422)
         self.save(draft, 2)
         self.assertEqual(self.load(), ("draft", 3, draft))
+
+    def test_normal_choice_is_exclusive_and_can_be_cleared(self):
+        normal = {"OD": answer("normal"), "OS": answer("negative")}
+        self.save(normal, 0, True)
+        self.assertEqual(self.load(), ("done", 1, normal))
+        self.assert_rejected({**normal, "OD": answer("normal", tags=("", "词表外", ""))}, 1, False, 422)
+        for tag in ("no_abnormality", "No  Abnormality ", "未见异常"):
+            with self.subTest(tag=tag):
+                self.assert_rejected({**normal, "OD": answer(tags=(tag, "", ""))}, 1, False, 422)
+        cleared = {**normal, "OD": answer()}
+        self.save(cleared, 1)
+        self.assertEqual(self.load(), ("draft", 2, cleared))
+        self.assert_rejected(cleared, 2, True, 422)
+
+    def test_legacy_normal_and_mixed_findings_remain_recoverable(self):
+        lone = answer(tags=("", "no_abnormality", ""))
+        mixed = answer("negative", tags=("no_abnormality", "手输疾病", ""))
+        old = {"OD": lone, "OS": mixed}
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("INSERT INTO reviews(annotator,task_id,revision,status,answers) VALUES (?,?,?,?,?)",
+                       ("医生甲", self.task["id"], 1, "draft", json.dumps(old)))
+        projected = {"OD": answer("normal"), "OS": mixed}
+        self.assertEqual(self.load(), ("draft", 1, projected))
+        self.assert_rejected(projected, 1, True, 422)
+        # A draft can retain a mixed finding while editing the fellow eye.
+        self.save({**projected, "OD": answer("positive")}, 1)
+        self.assertEqual(self.load()[2]["OS"], mixed)
+        remaining = {"OD": answer("positive"), "OS": answer(tags=("no_abnormality", "", ""))}
+        self.save(remaining, 2)
+        self.assertIsNone(self.load()[2]["OS"]["choice"])
+        self.assertTrue(self.load()[2]["OS"]["unresolved_normal_tag"])
+        self.assert_rejected(remaining, 3, True, 422)
+        resolved = {"OD": answer("positive"), "OS": answer("negative", tags=("手输疾病", "", ""))}
+        self.save(resolved, 3, True)
+        self.assertEqual(self.load(), ("done", 4, resolved))
+
+    def test_unmodified_legacy_normal_eye_preserves_original_payload(self):
+        old = {"OD": answer(tags=("No Abnormality", "", "")), "OS": answer()}
+        with closing(sqlite3.connect(self.database)) as db, db:
+            db.execute("INSERT INTO reviews(annotator,task_id,revision,status,answers) VALUES (?,?,?,?,?)",
+                       ("医生甲", self.task["id"], 1, "draft", json.dumps(old)))
+        self.save({"OD": answer("normal"), "OS": answer("positive")}, 1, True)
+        with closing(sqlite3.connect(self.database)) as db:
+            stored = json.loads(db.execute("SELECT answers FROM reviews").fetchone()[0])
+        self.assertEqual(stored["OD"], old["OD"])
 
     def test_three_slots_survive_choice_changes_and_legacy_saves(self):
         draft = {"OD": answer(tags=("macular_epiretinal_membrane", "", "手输一")), "OS": answer("negative")}

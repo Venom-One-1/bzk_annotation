@@ -101,7 +101,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 .list-empty, .detail-empty { padding: 20px; text-align: center; color: var(--secondary); font-size: 13px; }
 .detail-empty { margin: 45px auto; }
 
-.reading-room { overflow: auto; min-width: 0; padding: 17px clamp(13px, 1.5vw, 28px) 22px; scrollbar-width: thin; }
+.reading-room { container-type: inline-size; overflow: auto; min-width: 0; padding: 17px clamp(13px, 1.5vw, 28px) 22px; scrollbar-width: thin; }
 #task-detail { max-width: 1760px; margin-inline: auto; }
 .task-heading { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 15px; }
 .task-identity, .task-actions, .patient-line { min-width: 0; }
@@ -155,24 +155,41 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 .reference-fields dd { min-width: 0; font-weight: 550; white-space: pre-wrap; }
 .assessment { position: relative; min-width: 0; padding: 7px 13px 9px; border: 0; border-bottom: 1px solid var(--line); }
 .assessment legend { float: left; width: 100%; padding: 0 0 5px; font-size: 18px; font-weight: 650; }
-.disease-choices { clear: both; display: flex; flex-wrap: wrap; gap: 6px; }
+.disease-choices { clear: both; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; }
 .choice-label {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 33px; padding: 4px 10px;
   color: var(--choice-ink); border: 1px solid var(--choice-border); border-radius: 5px; background: #fff; font-weight: 550;
 }
+.choice-label[value="normal"] { --choice-border: #000; --choice-ink: #000; }
 .choice-label[value="positive"] { --choice-border: #d3a39f; --choice-ink: #862f30; }
 .choice-label[value="negative"] { --choice-border: #91b9a2; --choice-ink: #1d6344; }
 .choice-mark { width: 1em; text-align: center; line-height: 1; }
 .choice-mark::before { content: "○"; }
 .choice-label[aria-pressed="true"] .choice-mark::before { content: "√"; }
 .choice-label:hover:enabled { border-color: var(--choice-ink); }
-.doctor-note-title { margin: 9px 0 4px; color: var(--secondary); font-size: 18px; }
-.disease-tag-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); gap: 6px; }
+.choice-label:disabled, .disease-tag:disabled { color: #68706e; background: #f1f3f2; border-color: #cdd2cf; }
+.doctor-note-title { display: block; margin: 9px 0 4px; color: var(--secondary); font-size: 18px; }
+.disease-chip {
+  position: relative; display: inline-flex; align-items: center; min-height: 33px; max-width: 100%;
+  padding: 4px 30px 4px 10px; border: 1px solid #b9d2c8; border-radius: 5px; background: #eff7f3;
+}
+.tag-name { overflow-wrap: anywhere; }
+.remove-tag {
+  position: absolute; inset: 0 0 auto auto; display: grid; place-items: center; width: 25px; height: 25px;
+  border: 0; border-radius: 4px; color: var(--secondary); background: transparent; line-height: 1;
+}
+.remove-tag:hover { background: #dcebe3; color: var(--ink); }
+.tag-feedback { color: var(--secondary); font-size: 14px; }
+.tag-feedback:not(:empty) { margin-top: 4px; }
 .disease-tag-slot { position: relative; min-width: 0; }
 .disease-tag { display: block; width: 100%; padding: 5px 8px; font-size: 18px; line-height: 1.45; color: var(--ink); border: 1px solid #b6c9bf; border-radius: 4px; background: white; }
 .disease-tag::placeholder { color: #657671; }
+/* A long English name can extend towards the other eye within the reading room. */
+.eye-card:has(.disease-suggestions:not([hidden])) { position: relative; z-index: 2; overflow: visible; }
+.eye-card[data-eye="OS"] .disease-suggestions { right: 0; left: auto; }
 .disease-suggestions {
-  position: absolute; z-index: 2; inset: 100% 0 auto; min-width: 0; max-height: 13em; overflow-y: auto; overscroll-behavior: contain;
+  position: absolute; z-index: 2; inset: 100% auto auto 0; width: max-content; min-width: 100%;
+  max-width: calc(100cqw - 40px); scrollbar-gutter: stable; max-height: 13em; overflow-y: auto; overscroll-behavior: contain;
   margin: 2px 0 0; padding: 3px; list-style: none; font-size: 18px; color: var(--ink); background: white; border: 1px solid #9fb9af;
   border-radius: 4px; box-shadow: 0 4px 10px rgb(20 52 45 / .14);
 }

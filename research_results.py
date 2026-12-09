@@ -16,7 +16,7 @@ from starlette.responses import Response
 
 HISTORICAL_ANNOTATOR = "历史未署名"
 STATUSES = {"new": "未标注", "draft": "标注中", "done": "已标注"}
-CHOICES = {"positive", "negative", "other", "disease_only", "unanswered", "excluded"}
+CHOICES = {"normal", "positive", "negative", "other", "disease_only", "unanswered", "excluded"}
 INVALID_XML_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 MODALITIES = {"CFP": "彩照（CFP）", "SLO": "SLO", "OCT": "独立 OCT", "OCTA": "OCTA 结构 B 扫描"}
 COLUMNS = {
@@ -47,6 +47,16 @@ def has_disease_name(answer):
     return any(re.search(r"[^\s\ufeff]", tag) for tag in answer.get("disease_tags", ()))
 
 
+def is_no_abnormality(tag):
+    # Older clients stored the vocabulary key or the doctor's literal text.
+    return re.sub(r"[\s_\ufeff]+", " ", tag.casefold()).strip() in {"no abnormality", "未见异常"}
+
+
+def has_only_normal_tags(answer):
+    tags = [tag for tag in answer["disease_tags"] if re.search(r"[^\s\ufeff]", tag)]
+    return answer["choice"] is None and bool(tags) and all(is_no_abnormality(tag) for tag in tags)
+
+
 def scoped_review(task, stored_status, stored_answers):
     """Project stored answers and progress onto the eyes that are still eligible."""
     answers = {
@@ -54,6 +64,11 @@ def scoped_review(task, stored_status, stored_answers):
               "disease_tags": ["", "", ""], **stored_answers.get(eye, {})}
         for eye in task["eyes"]
     }
+    for answer in answers.values():
+        if not answer.get("unresolved_normal_tag") and has_only_normal_tags(answer):
+            # A solitary older finding has the same meaning as the explicit button.
+            # Keep mixed findings intact for the doctor to resolve.
+            answer.update(choice="normal", disease_tags=["", "", ""])
     if stored_answers.keys() - answers.keys() and not any(
         a["choice"] or has_disease_name(a) or a["note"].strip() or a["doctor_note"].strip() or a["selected_labels"]
         for a in answers.values()
@@ -69,7 +84,13 @@ def read_scoped_reviews(db, catalog, annotator):
 
 
 def display_disease_tags(vocabulary, tags):
-    return [vocabulary[tag]["full_name"] if tag in vocabulary else tag for tag in tags]
+    names = []
+    for tag in tags:
+        if tag in vocabulary:
+            names.append(vocabulary[tag]["full_name"])
+        else:
+            names.append("No Abnormality" if tag == "no_abnormality" else tag)
+    return names
 
 
 def filtered_results(request):
@@ -103,7 +124,7 @@ def filtered_results(request):
                 choice = "disease_only" if has_disease_name(answer) else "unanswered"
             if choice_filter and choice_filter != choice:
                 continue
-            conclusion = {"positive": disease + "阳性", "negative": disease + "阴性",
+            conclusion = {"normal": "未见异常", "positive": disease + "阳性", "negative": disease + "阴性",
                           "other": "其他", "disease_only": "仅填写病种"}.get(choice, "")
             archived_other = answer.get("legacy_other", {})
             display_tags = display_disease_tags(state.disease_vocabulary, tags)
