@@ -34,7 +34,8 @@
         </label>
         <label for="choice-filter">逐眼结论
           <select id="choice-filter" name="choice">
-            <option value="">全部结论</option><option value="normal">未见异常</option>
+            <option value="">全部结论</option><option value="indeterminate">无法判断</option>
+            <option value="normal">未见异常</option>
             <option value="positive">阳性</option>
             <option value="negative">阴性</option><option value="disease_only">仅填写病种</option>
             <option value="other">其他（历史）</option>
@@ -78,8 +79,10 @@
         <details class="source-trace">
           <summary><span class="source-list"><span class="top-source"></span><span class="bottom-source"></span></span></summary>
           <dl class="source-detail">
+            <div><dt>上排默认图质量</dt><dd class="top-quality"></dd></div>
             <div><dt>上排路径</dt><dd class="top-path"></dd></div>
             <div><dt>上排拍摄日期</dt><dd class="top-date"></dd></div>
+            <div><dt>下排默认图质量</dt><dd class="bottom-quality"></dd></div>
             <div><dt>下排路径</dt><dd class="bottom-path"></dd></div>
             <div><dt>下排拍摄日期</dt><dd class="bottom-date"></dd></div>
             <div><dt>原始帧号</dt><dd class="frame-index"></dd></div>

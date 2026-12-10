@@ -16,25 +16,45 @@ from starlette.responses import Response
 
 HISTORICAL_ANNOTATOR = "历史未署名"
 STATUSES = {"new": "未标注", "draft": "标注中", "done": "已标注"}
-CHOICES = {"normal", "positive", "negative", "other", "disease_only", "unanswered", "excluded"}
+CHOICES = {"indeterminate", "normal", "positive", "negative", "other", "disease_only", "unanswered", "excluded"}
 INVALID_XML_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 MODALITIES = {"CFP": "彩照（CFP）", "SLO": "SLO", "OCT": "独立 OCT", "OCTA": "OCTA 结构 B 扫描"}
 COLUMNS = {
     "number": "任务序号", "patient_id": "本批患者编号", "disease": "目标疾病", "eye": "眼别",
     "conclusion": "医生结论", "status": "任务审核状态", "participation": "审核参与情况",
     "top_source": "上排默认影像来源", "bottom_source": "下排默认影像来源",
+    "top_quality": "上排默认图质量", "bottom_quality": "下排默认图质量",
     "top_path": "上排默认影像路径", "bottom_path": "下排默认影像路径",
     "top_date": "上排默认拍摄日期", "bottom_date": "下排默认拍摄日期",
     "bottom_frame": "下排默认原始帧号", "task_id": "任务标识",
-    "disease_tag_1": "病种标签1", "disease_tag_2": "病种标签2", "disease_tag_3": "病种标签3",
-    "annotator": "标注者",
+    "extra_diseases": "额外病种标签", "annotator": "标注者",
+}
+IMAGE_COLUMNS = {
+    "annotator": "标注者", "number": "任务序号", "task_id": "任务标识", "patient_id": "本批患者编号",
+    "eye": "眼别", "modality": "模态", "path": "影像路径", "frame": "原始帧号", "quality": "图像质量",
 }
 
 
+def displayed_candidate_indices(name, slot):
+    if name == "top":
+        return range(len(slot["candidates"]))
+    return [slot["default_index"]] if slot["candidates"] else []
+
+
 def default_sources(eye, slots):
-    result = {}
+    result = {"images": []}
     for name in ("top", "bottom"):
-        image = eye[name]["candidates"][slots[name]["default_index"]]
+        slot = slots[name]
+        default = slot["default_index"]
+        candidates = eye[name]["candidates"]
+        for i in displayed_candidate_indices(name, slot):
+            item = candidates[i]
+            result["images"].append({
+                "position": name, "default": i == default,
+                "original_url": slot["candidates"][i]["original_url"],
+                "modality": MODALITIES[item["modality"]], "path": item["path"], "frame": item.get("frame_index"),
+            })
+        image = candidates[default]
         result[f"{name}_source"] = MODALITIES[image["modality"]]
         result[f"{name}_path"] = image["path"]
         result[f"{name}_date"] = image["capture_date"] or ""
@@ -71,6 +91,7 @@ def scoped_review(task, stored_status, stored_answers):
             answer.update(choice="normal", disease_tags=["", "", ""])
     if stored_answers.keys() - answers.keys() and not any(
         a["choice"] or has_disease_name(a) or a["note"].strip() or a["doctor_note"].strip() or a["selected_labels"]
+        or any(a.get("image_quality", {}).values())
         for a in answers.values()
     ):
         return "new", answers
@@ -91,6 +112,17 @@ def display_disease_tags(vocabulary, tags):
         else:
             names.append("No Abnormality" if tag == "no_abnormality" else tag)
     return names
+
+
+def image_quality_results(reference, quality):
+    result = {**reference, "images": []}
+    for image in reference["images"]:
+        marked = quality.get(image["original_url"])
+        rating = {None: "未记录", True: "差", False: "过关"}[marked]
+        result["images"].append({key: image[key] for key in ("modality", "path", "frame")} | {"quality": rating})
+        if image["default"]:
+            result[image["position"] + "_quality"] = rating
+    return result
 
 
 def filtered_results(request):
@@ -124,15 +156,16 @@ def filtered_results(request):
                 choice = "disease_only" if has_disease_name(answer) else "unanswered"
             if choice_filter and choice_filter != choice:
                 continue
-            conclusion = {"normal": "未见异常", "positive": disease + "阳性", "negative": disease + "阴性",
+            conclusion = {"indeterminate": "无法判断", "normal": "未见异常", "positive": disease + "阳性", "negative": disease + "阴性",
                           "other": "其他", "disease_only": "仅填写病种"}.get(choice, "")
             archived_other = answer.get("legacy_other", {})
-            display_tags = display_disease_tags(state.disease_vocabulary, tags)
+            display_tags = display_disease_tags(state.disease_vocabulary, [tag for tag in tags if tag.strip()])
             rows.append({
                 "annotator": annotator, "task_id": task["id"], "number": task["number"], "patient_id": task["patient_id"],
-                "disease": disease, "eye": eye, **reference, "conclusion": conclusion,
+                "disease": disease, "eye": eye, "conclusion": conclusion,
+                **image_quality_results(reference, answer.get("image_quality", {})),
                 "other_note": answer.get("note", "") if choice == "other" else archived_other.get("note", ""),
-                **{f"disease_tag_{i}": value for i, value in enumerate(display_tags, start=1)},
+                "disease_tags": display_tags,
                 "doctor_note": answer.get("doctor_note", ""), "status": STATUSES[status],
                 "participation": "参与审核",
             })
@@ -147,6 +180,35 @@ def research_results(request):
     return Response(payload, media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
+def write_sheet(sheet, columns, rows):
+    sheet.append(list(columns.values()))
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+    for row_no, row in enumerate(rows, start=2):
+        for col_no, key in enumerate(columns, start=1):
+            value = row[key]
+            cell = sheet.cell(row_no, col_no)
+            if isinstance(value, str):
+                # Excel limits cell text to 32,767 characters. Never truncate a review.
+                if len(value) > 32767:
+                    raise HTTPException(422, f"{row['patient_id']} {row['eye']} 的{columns[key]}超出 Excel 单元格长度")
+                if INVALID_XML_TEXT.search(value):
+                    raise HTTPException(422, f"{row['patient_id']} {row['eye']} 的{columns[key]}含 Excel 不支持的字符")
+                cell.value = value
+                cell.data_type = "s"  # Including strings beginning with '='.
+            else:
+                cell.value = value
+    sheet.freeze_panes = "A2"
+    sheet.auto_filter.ref = sheet.dimensions
+    for i, (key, name) in enumerate(columns.items(), start=1):
+        width = max(14, len(name) * 2 + 2)
+        if key.endswith("_path") or key in ("path", "extra_diseases"):
+            width = 54
+        elif key == "task_id":
+            width = 30
+        sheet.column_dimensions[get_column_letter(i)].width = width
+
+
 def export_results(request):
     result = filtered_results(request)
     expected = request.query_params.get("snapshot")
@@ -156,32 +218,9 @@ def export_results(request):
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "逐眼审核结果"
-    sheet.append(list(COLUMNS.values()))
-    for cell in sheet[1]:
-        cell.font = Font(bold=True)
-    for row_no, row in enumerate(rows, start=2):
-        for col_no, key in enumerate(COLUMNS, start=1):
-            value = row[key]
-            cell = sheet.cell(row_no, col_no)
-            if isinstance(value, str):
-                # Excel limits cell text to 32,767 characters. Never truncate a review.
-                if len(value) > 32767:
-                    raise HTTPException(422, f"{row['patient_id']} {row['eye']} 的{COLUMNS[key]}超出 Excel 单元格长度")
-                if INVALID_XML_TEXT.search(value):
-                    raise HTTPException(422, f"{row['patient_id']} {row['eye']} 的{COLUMNS[key]}含 Excel 不支持的字符")
-                cell.value = value
-                cell.data_type = "s"  # Including strings beginning with '='.
-            else:
-                cell.value = value
-    sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = sheet.dimensions
-    for i, (key, name) in enumerate(COLUMNS.items(), start=1):
-        width = max(14, len(name) * 2 + 2)
-        if key.endswith("_path"):
-            width = 54
-        elif key == "task_id":
-            width = 30
-        sheet.column_dimensions[get_column_letter(i)].width = width
+    write_sheet(sheet, COLUMNS, ({**row, "extra_diseases": ",".join(row["disease_tags"])} for row in rows))
+    image_rows = ({**row, **image} for row in rows for image in row["images"])
+    write_sheet(workbook.create_sheet("图像质量明细"), IMAGE_COLUMNS, image_rows)
     data = io.BytesIO()
     workbook.save(data)
     return Response(data.getvalue(),

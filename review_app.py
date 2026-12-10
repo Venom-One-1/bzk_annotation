@@ -23,7 +23,7 @@ from starlette.staticfiles import StaticFiles
 
 from annotator_access import AnnotatorAccess, signing_key
 from research_results import (
-    HISTORICAL_ANNOTATOR, default_sources, display_disease_tags, export_results,
+    HISTORICAL_ANNOTATOR, default_sources, display_disease_tags, displayed_candidate_indices, export_results,
     has_disease_name, has_only_normal_tags, is_no_abnormality, read_scoped_reviews, research_results, scoped_review,
 )
 
@@ -276,19 +276,30 @@ def validate_review(body, task):
         choice = answer["choice"]
         legacy_fields = {"choice", "note", "doctor_note", "selected_labels"}
         if "disease_tags" in answer:
-            # Clients may echo read-only legacy fields from task_detail. Only the
-            # current choice and the three text slots are writable in this format.
-            if answer.keys() - (legacy_fields | {"disease_tags", "legacy_other", "unresolved_normal_tag"}):
+            # Clients may echo read-only legacy fields from task_detail.
+            allowed_fields = legacy_fields | {"disease_tags", "image_quality", "legacy_other", "unresolved_normal_tag"}
+            if answer.keys() - allowed_fields:
                 raise HTTPException(422, f"{eye} 的标注格式不正确")
-            if choice not in (None, "normal", "positive", "negative"):
+            if choice not in (None, "indeterminate", "normal", "positive", "negative"):
                 raise HTTPException(422, f"{eye} 的选择无效")
             tags = answer["disease_tags"]
-            if (not isinstance(tags, list) or len(tags) != 3
+            if (not isinstance(tags, list)
                     or any(not isinstance(tag, str) or re.search(r"[\r\n\v\f\x85\u2028\u2029]", tag)
                            for tag in tags)):
-                raise HTTPException(422, f"{eye} 的病种标签需以三个单行文本字段提交")
-            if choice == "normal" and any(tags):
-                raise HTTPException(422, f"{eye} 的未见异常与病种标签互斥")
+                raise HTTPException(422, f"{eye} 的病种标签需以单行文本列表提交")
+            if choice in ("normal", "indeterminate") and any(tags):
+                raise HTTPException(422, f"{eye} 的未见异常或无法判断与病种标签互斥")
+            if "image_quality" in answer:
+                quality = answer["image_quality"]
+                sources = {
+                    slot["candidates"][i]["original_url"]
+                    for name in SLOT_MODALITIES
+                    if (slot := task["eyes"][eye].get(name))
+                    for i in displayed_candidate_indices(name, slot)
+                }
+                if (not isinstance(quality, dict) or quality.keys() - sources
+                        or any(type(poor) is not bool for poor in quality.values())):
+                    raise HTTPException(422, f"{eye} 的图像质量需按本眼展示的图像提交布尔值")
             continue
         # An open tab can still have an unsent draft from the previous interface.
         if answer.keys() - legacy_fields or not isinstance(answer.get("note"), str):
@@ -311,8 +322,22 @@ def write_review(path, task, body, annotator):
         answers = {}
         for eye, incoming in body["answers"].items():
             previous = old_answers[eye]
+            # Older tabs can fetch a fresh revision while still using a three-slot editor.
+            if "image_quality" not in incoming and (
+                (previous["choice"] == "indeterminate" and incoming["choice"] != "indeterminate")
+                or (len(previous["disease_tags"]) > 3 and len(incoming.get("disease_tags", ())) == 3)
+            ):
+                raise HTTPException(409, "标注界面已更新，请刷新后继续")
             if "disease_tags" in incoming:
                 answer = {**previous, "choice": incoming["choice"], "disease_tags": incoming["disease_tags"]}
+                if "image_quality" in incoming:
+                    # A modern editor echoes old empty slots as [] and unrecorded quality as {}.
+                    # Preserve the original payload when only the fellow eye was edited.
+                    if (eye in stored_answers and previous["choice"] == incoming["choice"]
+                            and [tag for tag in previous["disease_tags"] if tag.strip()] == incoming["disease_tags"]):
+                        answer["disease_tags"] = previous["disease_tags"]
+                    if incoming["image_quality"] or eye not in stored_answers:
+                        answer["image_quality"] = {**previous.get("image_quality", {}), **incoming["image_quality"]}
             else:
                 # Preserve slots omitted by older clients. The revision check above
                 # also protects against a pending legacy tab overwriting newer edits.
@@ -338,13 +363,14 @@ def write_review(path, task, body, annotator):
                     answer["unresolved_normal_tag"] = True
             if body["complete"] and (answer["choice"] == "other" or
                                      (answer["choice"] is None and not has_disease_name(answer))):
-                raise HTTPException(422, f"请为 {eye} 选择未见异常、阳性或阴性，或确认至少一个其他病种")
+                raise HTTPException(422, f"请为 {eye} 选择无法判断、未见异常、阳性或阴性，或确认至少一个其他病种")
             answers[eye] = answer
         if body["complete"]:
             next_status = "done"
         elif answers == old_answers:
             next_status = status
-        elif any(a["choice"] is not None or has_disease_name(a) for a in answers.values()):
+        elif any(a["choice"] is not None or has_disease_name(a) or any(a.get("image_quality", {}).values())
+                 for a in answers.values()):
             next_status = "draft"
         elif any("disease_tags" not in body["answers"][eye] and (a["doctor_note"].strip() or a["selected_labels"])
                  for eye, a in answers.items()):

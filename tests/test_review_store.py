@@ -136,7 +136,8 @@ class ReviewStoreTests(unittest.TestCase):
         with closing(sqlite3.connect(self.database)) as db, db:
             db.execute("INSERT INTO reviews(annotator,task_id,revision,status,answers) VALUES (?,?,?,?,?)",
                        ("医生甲", self.task["id"], 1, "draft", json.dumps(old)))
-        self.save({"OD": answer("normal"), "OS": answer("positive")}, 1, True)
+        modern_echo = {**answer("normal", []), "image_quality": {}}
+        self.save({"OD": modern_echo, "OS": answer("positive")}, 1, True)
         with closing(sqlite3.connect(self.database)) as db:
             stored = json.loads(db.execute("SELECT answers FROM reviews").fetchone()[0])
         self.assertEqual(stored["OD"], old["OD"])
@@ -150,12 +151,52 @@ class ReviewStoreTests(unittest.TestCase):
             draft["OD"]["choice"] = choice
             self.assertEqual(self.load(), ("draft", revision + 1, draft))
 
-    def test_only_three_single_line_strings_are_accepted(self):
-        for tags in ([], ["甲", "乙"], ["甲", "乙", "", "丙"], None, {}, "甲",
+    def test_tags_accept_any_length_but_require_single_line_strings(self):
+        for tags in (None, {}, "甲",
                      ["", False, ""], ["", "a\nb", ""], ["", "a\rb", ""], ["", "a\u2028b", ""]):
             with self.subTest(tags=tags):
                 self.assert_rejected({**self.empty, "OD": {"choice": None, "disease_tags": tags}}, 0, False, 422)
         self.assert_rejected({**self.empty, "OD": answer("other")}, 0, False, 422)
+
+    def test_indeterminate_and_unlimited_tags_survive_save_and_conflict(self):
+        five = ["macular_hole", "手输一", "手输二", "自填三", "自填四"]
+        initial = {"OD": {**answer("negative", five), "image_quality": {}},
+                   "OS": {**answer("indeterminate", []), "image_quality": {}}}
+        self.save(initial, 0, True)
+        self.assertEqual(self.load(), ("done", 1, initial))
+        self.assert_rejected({**initial, "OS": answer("indeterminate", tags=["互斥"])}, 1, False, 422)
+        # Tabs loaded before the upgrade can send a fresh revision with only three slots.
+        self.assert_rejected({**initial, "OD": answer("negative", five[:3])}, 1, False, 409)
+        self.assert_rejected({**initial, "OS": {"choice": None, "note": ""}}, 1, False, 409)
+        self.assert_rejected({**initial, "OS": answer("positive")}, 1, False, 409)
+        edited = deepcopy(initial)
+        del edited["OD"]["disease_tags"][2]
+        edited["OS"]["choice"] = None
+        self.save(edited, 1)
+        self.assertEqual(self.load(), ("draft", 2, edited))
+        self.assert_rejected(edited, 2, True, 422)
+
+    def test_quality_is_per_visible_image_and_cannot_complete_an_eye(self):
+        self.task["eyes"]["OD"].update(
+            top={"candidates": [{"original_url": "photo"}, {"original_url": "slo"}], "default_index": 0},
+            bottom={"candidates": [{"original_url": "octa"}, {"original_url": "oct"}], "default_index": 1},
+        )
+        self.task["eyes"]["OS"]["top"] = {"candidates": [{"original_url": "left"}], "default_index": 0}
+        for bad in (None, [], {"left": True}, {"octa": True}, {"slo": 1}, {"slo": "true"}):
+            with self.subTest(quality=bad):
+                self.assert_rejected({**self.empty, "OD": {**answer(), "image_quality": bad}}, 0, False, 422)
+        draft = {**self.empty, "OD": {**answer(), "image_quality": {"slo": True, "photo": False}}}
+        self.save(draft, 0)
+        self.assertEqual(self.load(), ("draft", 1, draft))
+        self.assert_rejected(draft, 1, True, 422)
+        self.assertEqual(self.load("医生乙"), ("new", 0, self.empty))
+        reset = {**self.empty, "OD": {**answer(), "image_quality": {"slo": False}}}
+        self.save(reset, 1)
+        self.assertEqual(self.load()[0], "new")
+        self.assertEqual(self.load()[2]["OD"]["image_quality"], {"slo": False, "photo": False})
+        self.save({**self.empty, "OD": answer("indeterminate"), "OS": answer("positive")}, 2, True)
+        self.assertEqual(self.load()[2]["OD"]["image_quality"], {"slo": False, "photo": False})
+        self.assertNotIn("image_quality", self.load()[2]["OS"])
 
     def test_existing_review_and_history_survive_new_edits(self):
         old = {"OD": {"choice": "other", "note": "旧说明", "doctor_note": "旧备注", "selected_labels": ["旧标签"]},
