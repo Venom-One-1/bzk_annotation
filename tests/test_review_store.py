@@ -12,7 +12,9 @@ from threading import Barrier
 
 from starlette.exceptions import HTTPException
 
-from research_results import HISTORICAL_ANNOTATOR, display_disease_tags, read_scoped_reviews
+from research_results import (
+    HISTORICAL_ANNOTATOR, default_sources, display_disease_tags, image_quality_results, read_scoped_reviews,
+)
 from review_app import display_disease, init_db, read_disease_vocabulary, read_review, validate_review, write_review
 
 
@@ -36,6 +38,30 @@ class DiseaseDisplayTests(unittest.TestCase):
             with self.subTest(label=label):
                 self.assertEqual(display_disease("BZK260824", label), expected)
                 self.assertEqual(display_disease("another-batch", label), label)
+
+
+class ImageQualityResultsTests(unittest.TestCase):
+    def test_second_oct_remains_default_when_octa_is_interleaved(self):
+        def slot(modalities, default):
+            candidates = [
+                {"original_url": f"/images/{modality}-{i}", "path": f"{modality}-{i}.png", "modality": modality,
+                 "capture_date": None, "frame_index": 9 if modality == "OCT" else None}
+                for i, modality in enumerate(modalities)
+            ]
+            return {"candidates": candidates, "default_index": default}
+
+        slots = {"top": slot(["CFP"], 0), "bottom": slot(["OCTA", "OCT", "OCTA", "OCT"], 3)}
+        reference = default_sources(slots, slots)
+        # A review from the one-OCT interface recorded only the old default.
+        row = image_quality_results(reference, {"/images/OCT-3": False})
+        self.assertEqual(row["bottom_path"], "OCT-3.png")
+        self.assertEqual(row["bottom_quality"], "过关")
+        self.assertEqual(row["bottom_all_quality"], "1/2 未记录，2/2 过关")
+        self.assertEqual([(im["path"], im["ordinal"], im["is_default"], im["quality"]) for im in row["images"]], [
+            ("CFP-0.png", "1/1", "是", "未记录"),
+            ("OCT-1.png", "1/2", "否", "未记录"),
+            ("OCT-3.png", "2/2", "是", "过关"),
+        ])
 
 
 class ReviewStoreTests(unittest.TestCase):
@@ -179,13 +205,15 @@ class ReviewStoreTests(unittest.TestCase):
     def test_quality_is_per_visible_image_and_cannot_complete_an_eye(self):
         self.task["eyes"]["OD"].update(
             top={"candidates": [{"original_url": "photo"}, {"original_url": "slo"}], "default_index": 0},
-            bottom={"candidates": [{"original_url": "octa"}, {"original_url": "oct"}], "default_index": 1},
+            bottom={"candidates": [{"original_url": "octa", "modality": "OCTA"},
+                                   {"original_url": "oct", "modality": "OCT"},
+                                   {"original_url": "second-oct", "modality": "OCT"}], "default_index": 1},
         )
         self.task["eyes"]["OS"]["top"] = {"candidates": [{"original_url": "left"}], "default_index": 0}
         for bad in (None, [], {"left": True}, {"octa": True}, {"slo": 1}, {"slo": "true"}):
             with self.subTest(quality=bad):
                 self.assert_rejected({**self.empty, "OD": {**answer(), "image_quality": bad}}, 0, False, 422)
-        draft = {**self.empty, "OD": {**answer(), "image_quality": {"slo": True, "photo": False}}}
+        draft = {**self.empty, "OD": {**answer(), "image_quality": {"slo": True, "photo": False, "second-oct": False}}}
         self.save(draft, 0)
         self.assertEqual(self.load(), ("draft", 1, draft))
         self.assert_rejected(draft, 1, True, 422)
@@ -193,9 +221,9 @@ class ReviewStoreTests(unittest.TestCase):
         reset = {**self.empty, "OD": {**answer(), "image_quality": {"slo": False}}}
         self.save(reset, 1)
         self.assertEqual(self.load()[0], "new")
-        self.assertEqual(self.load()[2]["OD"]["image_quality"], {"slo": False, "photo": False})
+        self.assertEqual(self.load()[2]["OD"]["image_quality"], {"slo": False, "photo": False, "second-oct": False})
         self.save({**self.empty, "OD": answer("indeterminate"), "OS": answer("positive")}, 2, True)
-        self.assertEqual(self.load()[2]["OD"]["image_quality"], {"slo": False, "photo": False})
+        self.assertEqual(self.load()[2]["OD"]["image_quality"], {"slo": False, "photo": False, "second-oct": False})
         self.assertNotIn("image_quality", self.load()[2]["OS"])
 
     def test_existing_review_and_history_survive_new_edits(self):

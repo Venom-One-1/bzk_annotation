@@ -20,20 +20,20 @@ function currentTasks() {
   return state.tasks.filter(task => state.filter === 'all' || task.status === state.filter);
 }
 
+function qualityCandidates(slot, info) {
+  return slot === 'bottom' ? info.candidates.filter(image => image.modality === 'OCT') : info.candidates;
+}
+
 function selectedImages(task) {
   const selected = {};
   for (const [eye, info] of Object.entries(task.eyes)) {
-    selected[eye] = {top: info.top.default_index, bottom: info.bottom.default_index};
+    const defaultOCT = info.bottom.candidates[info.bottom.default_index];
+    selected[eye] = {top: info.top.default_index, bottom: qualityCandidates('bottom', info.bottom).indexOf(defaultOCT)};
   }
   return selected;
 }
 
 async function makeSession(task) {
-  // The catalog resolves the default to an independent OCT for each eligible eye.
-  for (const {bottom} of Object.values(task.eyes)) {
-    bottom.candidates = [bottom.candidates[bottom.default_index]];
-    bottom.default_index = 0;
-  }
   const ctx = {task, selected: selectedImages(task), version: 0, saved: 0, timer: null, saving: null, conflict: false, error: '',
     confirmed: packAnswers(task.answers), sent: [], recovery: ''};
   await restoreDraft(ctx);
@@ -84,7 +84,7 @@ function describeDraft(ctx, answers) {
     const values = [labels[a.choice] || '未选阳性或阴性', ...(a.disease_tags || []).map(displayTag),
       a.note, a.doctor_note, ...(a.selected_labels || [])];
     for (const slot of ['top', 'bottom']) {
-      for (const [index, candidate] of ctx.task.eyes[eye][slot].candidates.entries()) {
+      for (const [index, candidate] of qualityCandidates(slot, ctx.task.eyes[eye][slot]).entries()) {
         const quality = a.image_quality?.[candidate.original_url];
         if (typeof quality === 'boolean') {
           values.push(slotCaption(slot, candidate) + ' 第' + (index + 1) + '张' + (quality ? '质量差' : '质量过关'));
@@ -322,7 +322,7 @@ function saveDraft(ctx) {
 function fillDefaultQuality(task) {
   for (const [eye, {top, bottom}] of Object.entries(task.eyes)) {
     const quality = task.answers[eye].image_quality ??= {};
-    for (const image of [...top.candidates, bottom.candidates[bottom.default_index]]) {
+    for (const image of [...top.candidates, ...qualityCandidates('bottom', bottom)]) {
       quality[image.original_url] ??= false;
     }
   }
@@ -519,7 +519,7 @@ function renderControls() {
 }
 
 function slotCaption(slot, candidate) {
-  if (slot === 'bottom') return candidate.modality === 'OCTA' ? 'OCTA 结构 B 扫描' : '独立 OCT';
+  if (slot === 'bottom') return candidate.modality === 'OCTA' ? '历史 OCTA 结构 B 扫描' : '独立 OCT';
   return candidate.modality === 'CFP' ? '彩照（CFP）' : 'SLO';
 }
 
@@ -541,17 +541,29 @@ function buildSlot(ctx, eye, name, readOnly) {
   const button = el.querySelector('.image-button');
   const empty = el.querySelector('.slot-empty');
   const message = el.querySelector('.slot-message');
-  const list = info.candidates;
-  for (const [index, candidate] of list.entries()) {
-    const label = [String(index + 1) + '/' + list.length, slotCaption(name, candidate),
+  const candidates = qualityCandidates(name, info);
+  const historical = readOnly && name === 'bottom' ? info.candidates.filter(image => image.modality === 'OCTA') : [];
+  const list = candidates.concat(historical);
+  for (const [index, candidate] of candidates.entries()) {
+    const label = [String(index + 1) + '/' + candidates.length, slotCaption(name, candidate),
       candidate.capture_date || '日期不详'];
     selector.add(new Option(label.join(' · '), String(index)));
   }
+  if (historical.length) {
+    const group = document.createElement('optgroup');
+    group.label = '历史 OCTA';
+    for (const [index, candidate] of historical.entries()) {
+      const label = [slotCaption(name, candidate), candidate.capture_date || '日期不详'];
+      group.append(new Option(label.join(' · '), String(candidates.length + index)));
+    }
+    selector.append(group);
+  }
   selector.hidden = list.length < 2;
   function updateQuality(candidate) {
+    const canGrade = candidate && candidate.modality !== 'OCTA';
     const grade = answer.image_quality?.[candidate?.original_url];
-    unrecorded.hidden = !candidate || !readOnly || typeof grade === 'boolean';
-    quality.hidden = !candidate || !unrecorded.hidden;
+    unrecorded.hidden = !canGrade || !readOnly || typeof grade === 'boolean';
+    quality.hidden = !canGrade || !unrecorded.hidden;
     quality.disabled = readOnly || !!ctx.conflict;
     quality.setAttribute('aria-pressed', String(grade === true));
   }
@@ -865,12 +877,24 @@ function displayStatus(value) {
   status.textContent = statusNames[value];
 }
 
+// The three horizontal gaps follow the actual rendered '无法判断' button, including its borders.
+const choiceSpacing = new ResizeObserver(entries => {
+  for (const entry of entries) {
+    entry.target.parentElement.style.columnGap = (entry.borderBoxSize[0].inlineSize / 2) + 'px';
+  }
+});
+
 function displayTask(ctx, readOnly) {
   const task = ctx.task;
   byId('task-number').textContent = task.number;
   byId('patient-id').textContent = task.patient_id;
   byId('target-disease').textContent = task.disease;
-  byId('eyes').replaceChildren(...Object.keys(task.eyes).map(eye => buildEye(ctx, eye, readOnly)));
+  const eyes = byId('eyes');
+  choiceSpacing.disconnect();
+  eyes.replaceChildren(...Object.keys(task.eyes).map(eye => buildEye(ctx, eye, readOnly)));
+  for (const button of eyes.querySelectorAll('.choice-label[value="indeterminate"]')) {
+    choiceSpacing.observe(button, {box: 'border-box'});
+  }
 }
 
 function renderScreen() {
@@ -882,6 +906,7 @@ function renderScreen() {
   byId('task-detail').hidden = !ctx;
   byId('detail-empty').hidden = !!ctx;
   if (!ctx) {
+    choiceSpacing.disconnect();
     byId('eyes').replaceChildren();
     byId('detail-empty').textContent = '当前筛选下没有任务';
     renderControls();

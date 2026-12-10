@@ -8,7 +8,7 @@ import sqlite3
 from contextlib import closing
 
 from openpyxl import Workbook
-from openpyxl.styles import Font
+from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
@@ -24,6 +24,7 @@ COLUMNS = {
     "conclusion": "医生结论", "status": "任务审核状态", "participation": "审核参与情况",
     "top_source": "上排默认影像来源", "bottom_source": "下排默认影像来源",
     "top_quality": "上排默认图质量", "bottom_quality": "下排默认图质量",
+    "top_all_quality": "彩照 / SLO 各图质量", "bottom_all_quality": "独立 OCT 各图质量",
     "top_path": "上排默认影像路径", "bottom_path": "下排默认影像路径",
     "top_date": "上排默认拍摄日期", "bottom_date": "下排默认拍摄日期",
     "bottom_frame": "下排默认原始帧号", "task_id": "任务标识",
@@ -31,14 +32,15 @@ COLUMNS = {
 }
 IMAGE_COLUMNS = {
     "annotator": "标注者", "number": "任务序号", "task_id": "任务标识", "patient_id": "本批患者编号",
-    "eye": "眼别", "modality": "模态", "path": "影像路径", "frame": "原始帧号", "quality": "图像质量",
+    "eye": "眼别", "modality": "模态", "ordinal": "候选序号", "is_default": "是否默认",
+    "path": "影像路径", "frame": "原始帧号", "quality": "图像质量",
 }
 
 
 def displayed_candidate_indices(name, slot):
     if name == "top":
         return range(len(slot["candidates"]))
-    return [slot["default_index"]] if slot["candidates"] else []
+    return [i for i, candidate in enumerate(slot["candidates"]) if candidate["modality"] == "OCT"]
 
 
 def default_sources(eye, slots):
@@ -47,10 +49,11 @@ def default_sources(eye, slots):
         slot = slots[name]
         default = slot["default_index"]
         candidates = eye[name]["candidates"]
-        for i in displayed_candidate_indices(name, slot):
+        indices = displayed_candidate_indices(name, slot)
+        for number, i in enumerate(indices, start=1):
             item = candidates[i]
             result["images"].append({
-                "position": name, "default": i == default,
+                "position": name, "default": i == default, "ordinal": f"{number}/{len(indices)}",
                 "original_url": slot["candidates"][i]["original_url"],
                 "modality": MODALITIES[item["modality"]], "path": item["path"], "frame": item.get("frame_index"),
             })
@@ -116,12 +119,20 @@ def display_disease_tags(vocabulary, tags):
 
 def image_quality_results(reference, quality):
     result = {**reference, "images": []}
+    ratings = {"top": [], "bottom": []}
     for image in reference["images"]:
         marked = quality.get(image["original_url"])
         rating = {None: "未记录", True: "差", False: "过关"}[marked]
-        result["images"].append({key: image[key] for key in ("modality", "path", "frame")} | {"quality": rating})
+        slot = image["position"]
+        ratings[slot].append(f"{image['ordinal']} {rating}")
+        result["images"].append({
+            "modality": image["modality"], "path": image["path"], "frame": image["frame"],
+            "ordinal": image["ordinal"], "is_default": "是" if image["default"] else "否", "quality": rating,
+        })
         if image["default"]:
-            result[image["position"] + "_quality"] = rating
+            result[slot + "_quality"] = rating
+    for slot, labels in ratings.items():
+        result[slot + "_all_quality"] = "，".join(labels)
     return result
 
 
@@ -196,6 +207,8 @@ def write_sheet(sheet, columns, rows):
                     raise HTTPException(422, f"{row['patient_id']} {row['eye']} 的{columns[key]}含 Excel 不支持的字符")
                 cell.value = value
                 cell.data_type = "s"  # Including strings beginning with '='.
+                if key.endswith("_all_quality"):
+                    cell.alignment = Alignment(wrap_text=True)
             else:
                 cell.value = value
     sheet.freeze_panes = "A2"
@@ -204,7 +217,7 @@ def write_sheet(sheet, columns, rows):
         width = max(14, len(name) * 2 + 2)
         if key.endswith("_path") or key in ("path", "extra_diseases"):
             width = 54
-        elif key == "task_id":
+        elif key == "task_id" or key.endswith("_all_quality"):
             width = 30
         sheet.column_dimensions[get_column_letter(i)].width = width
 

@@ -154,11 +154,11 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 .reference-fields dt { flex-shrink: 0; color: var(--secondary); }
 .reference-fields dd { min-width: 0; font-weight: 550; white-space: pre-wrap; }
 .assessment { position: relative; min-width: 0; padding: 7px 13px 9px; border: 0; border-bottom: 1px solid var(--line); }
-.disease-choices { container-type: inline-size; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px clamp(8px, 1cqw, 12px); }
+.disease-choices { container-type: inline-size; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 10px; }
 .disease-chips { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 .disease-chips:not(:empty) { margin-top: 9px; }
 .choice-label {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 33px; padding: 4px 10px;
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-height: 33px; padding: 4px 10px;
   color: var(--choice-ink); border: 1px solid var(--choice-border); border-radius: 5px; background: #fff; font-weight: 550;
 }
 @container (max-width: 33rem) {
@@ -168,7 +168,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
   .choice-label { padding-inline: 2px; }
 }
 @container (max-width: 23rem) {
-  .choice-label { flex-basis: calc(50% - 6px); font-size: 16px; }
+  .choice-label { font-size: 16px; }
 }
 .choice-label[value="indeterminate"] { --choice-border: #795698; --choice-ink: #603982; }
 .choice-label[value="normal"] { --choice-border: #000; --choice-ink: #000; }
@@ -210,10 +210,10 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 .image-slot { padding: 0 12px; min-width: 0; }
 .image-slot + .image-slot { border-top: 1px solid var(--soft-line); }
 .slot-heading { flex-wrap: wrap; min-height: 29px; padding: 4px 0; gap: 6px; }
-.slot-title { font-size: 12px; line-height: 1.45; font-weight: 650; margin: 0; }
+.slot-title { font-size: 14px; line-height: 1.45; font-weight: 650; margin: 0; }
 .quality-toggle {
   display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 2px 7px;
-  color: #52615c; background: #fff; border: 1px solid #bbc9c3; border-radius: 4px; font-size: 12px;
+  color: #52615c; background: #fff; border: 1px solid #bbc9c3; border-radius: 4px; font-size: 14px;
 }
 .quality-toggle[aria-pressed="true"] { color: #79411a; background: #fff3e8; border-color: #bc885d; }
 .quality-toggle:hover:enabled { border-color: currentColor; }

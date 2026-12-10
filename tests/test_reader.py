@@ -464,8 +464,16 @@ class ReadingWorkstation(unittest.TestCase):
                 for label in ("PM-CNV阳性", "PM-CNV阴性"):
                     expect(self.toggle(side, label)).to_be_visible()
 
+    def assert_image_heading_sizes(self, side):
+        for position in ("top", "bottom"):
+            heading = self.slot(side, position).locator(".slot-heading")
+            for selector in (".slot-title", ".quality-toggle", ".quality-toggle .choice-mark"):
+                expect(heading.locator(selector)).to_have_css("font-size", "14px")
+            self.assertEqual(heading.locator(".choice-mark").evaluate(
+                "el => getComputedStyle(el, '::before').fontSize"), "14px")
+
     def test_choice_buttons_and_disease_names_fit_at_all_widths(self):
-        self.visit("patient_175")
+        self.visit("patient_179")
         for side in ("OD", "OS"):
             self.confirm_text(side, "词表外标签")
         for width, height in ((2560, 1231), (1440, 960), (780, 960), (390, 844)):
@@ -480,16 +488,18 @@ class ReadingWorkstation(unittest.TestCase):
                         self.assertLessEqual(box["x"] + box["width"], min(width, card["x"] + card["width"]) + 1)
                     row = self.eye(side).locator(".disease-choices")
                     controls = [control.bounding_box() for control in row.locator(":scope > *").all()]
+                    self.assert_image_heading_sizes(side)
+                    expected_gap = controls[0]["width"] / 2
                     for previous, current in zip(controls, controls[1:]):
                         horizontal_gap = current["x"] - previous["x"] - previous["width"]
                         vertical_gap = current["y"] - previous["y"] - previous["height"]
                         self.assertGreater(max(horizontal_gap, vertical_gap), 0)
+                        if abs(previous["y"] - current["y"]) < 1:
+                            self.assertAlmostEqual(horizontal_gap, expected_gap, delta=1)
                     chip = self.eye(side).locator(".disease-chip").bounding_box()
                     self.assertGreater(chip["y"], max(box["y"] + box["height"] for box in controls))
-                    if width >= 1440:
-                        self.assertLess(max(box["y"] for box in controls) - min(box["y"] for box in controls), 2)
-                        gaps = [b["x"] - a["x"] - a["width"] for a, b in zip(controls, controls[1:])]
-                        self.assertLess(max(gaps) - min(gaps), 2)
+                    if width == 2560:
+                        self.assertLess(max(box["y"] for box in controls) - min(box["y"] for box in controls), 1)
                     remove = self.eye(side).get_by_role("button", name="删除 词表外标签").bounding_box()
                     self.assertLessEqual(abs(remove["y"] - chip["y"]), 2)
                     self.assertLessEqual(abs(remove["x"] + remove["width"] - chip["x"] - chip["width"]), 2)
@@ -856,7 +866,7 @@ class ReadingWorkstation(unittest.TestCase):
             side = eye["eye"]
             for slot in ("top", "bottom"):
                 for index, candidate in enumerate(eye[slot]["candidates"]):
-                    if slot == "bottom" and index != eye[slot]["default_index"]:
+                    if slot == "bottom" and candidate["modality"] != "OCT":
                         continue
                     poor = (side, slot, index) in {("OD", "bottom", 0), ("OS", "top", 1)}
                     expected_images[side, candidate["path"]] = (candidate.get("frame_index"), "差" if poor else "过关")
@@ -876,6 +886,95 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.eye("OS")).to_have_count(0)
         expect(self.eye("OD").locator(".choice-label")).to_have_count(4)
         expect(self.page.locator(".quality-toggle")).to_have_count(2)
+        self.assert_image_heading_sizes("OD")
+
+    def test_second_image_grades_survive_reload_review_and_both_exports(self):
+        cases = [
+            ("patient_175", "OS", "top", "SLO"),
+            ("patient_179", "OS", "top", "彩照（CFP）"),
+            ("patient_209", "OD", "bottom", "独立 OCT"),
+        ]
+        manifest = json.loads((ROOT / "data/BZK260824/eye_images.json").read_bytes())
+        sources = {(eye["patient_id"], eye["eye"]): eye for eye in manifest["eyes"]}
+
+        for patient, eye, slot_name, modality in cases:
+            with self.subTest(patient=patient, eye=eye):
+                self.visit(patient)
+                slot = self.slot(eye, slot_name)
+                selector = slot.locator(".candidate-select")
+                grade = slot.locator(".quality-toggle")
+                expect(selector.locator("option")).to_have_count(2)
+                expect(selector).to_have_value("0")
+                first = slot.locator(".slot-image").get_attribute("src")
+                selector.select_option(index=1)
+                expect(slot.locator(".slot-image")).not_to_have_attribute("src", first)
+                expect(slot.locator(".source-name")).to_have_text(modality)
+                grade.click()
+                selector.select_option(index=0)
+                expect(grade).to_have_attribute("aria-pressed", "false")
+                expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
+                self.page.reload()
+                expect(grade).to_have_attribute("aria-pressed", "false")
+                selector.select_option(index=1)
+                expect(grade).to_have_attribute("aria-pressed", "true")
+                for side in ("OD", "OS"):
+                    self.toggle(side, "未见异常").click()
+                self.page.locator("#complete-task").click()
+                expect(self.page.locator("#patient-id")).not_to_have_text(patient)
+
+        reviewed = self.download_workbook(self.page.locator("#export-reviewed").click, include_quality=True)
+        self.open_named_page("/research?status=done")
+        expect(self.page.locator(".result-row")).to_have_count(6)
+        filtered = self.download_workbook(self.page.locator("#export-results").click, include_quality=True)
+        self.assertEqual(reviewed, filtered)
+        _, rows, details = reviewed
+        self.assertTrue(all(row["模态"] in ("SLO", "彩照（CFP）", "独立 OCT") for row in details))
+        for patient, eye, slot_name, modality in cases:
+            with self.subTest(patient=patient, eye=eye, workbook=True):
+                main = rows[patient, eye]
+                column = "独立 OCT 各图质量" if slot_name == "bottom" else "彩照 / SLO 各图质量"
+                self.assertEqual(main[column], "1/2 过关，2/2 差")
+                candidates = [c for c in sources[patient, eye][slot_name]["candidates"] if c["modality"] != "OCTA"]
+                self.assertEqual(len(candidates), 2)
+                if slot_name == "bottom":
+                    self.assertEqual([c["capture_date"] for c in candidates], ["2026-03-23", "2026-06-17"])
+                    self.assertEqual([c["frame_index"] for c in candidates], [9, 9])
+                images = [r for r in details if (r["本批患者编号"], r["眼别"], r["模态"]) == (patient, eye, modality)]
+                self.assertEqual([r["候选序号"] for r in images], ["1/2", "2/2"])
+                self.assertEqual([r["是否默认"] for r in images], ["是", "否"])
+                self.assertEqual([r["图像质量"] for r in images], ["过关", "差"])
+                self.assertEqual([r["影像路径"] for r in images], [c["path"] for c in candidates])
+                self.assertEqual([r["原始帧号"] for r in images], [c.get("frame_index") for c in candidates])
+
+                self.open_named_page(f"/?task={main['任务标识']}&mode=research")
+                slot = self.slot(eye, slot_name)
+                grade = slot.locator(".quality-toggle")
+                expect(grade).to_be_disabled()
+                for index, expected in enumerate(("false", "true")):
+                    slot.locator(".candidate-select").select_option(index=index)
+                    expect(grade).to_have_attribute("aria-pressed", expected)
+                    digest = hashlib.sha256(images[index]["影像路径"].encode()).hexdigest()
+                    expect(slot.locator(".slot-image")).to_have_attribute("src", re.compile(digest))
+
+    def test_historical_oct_grades_keep_missing_second_acquisition_unrecorded(self):
+        task_id = "BZK260824:patient_209:AMD"
+        path = "眼底/patient_209/OCT/20260323_140942_右眼_12.00mm_辐射扫描/OCT_f0009.png"
+        url = "/api/images/" + hashlib.sha256(path.encode()).hexdigest()
+        old = {"OD": {"choice": "positive", "image_quality": {url: False}}, "OS": {"choice": "negative"}}
+        with closing(sqlite3.connect(self.test_db)) as db, db:
+            db.execute("INSERT INTO reviews(annotator, task_id, revision, status, answers) VALUES(?, ?, 1, 'done', ?)",
+                       (self.username, task_id, json.dumps(old)))
+        self.open_named_page(f"/?task={task_id}&mode=research")
+        slot = self.slot("OD", "bottom")
+        expect(slot.locator(".quality-toggle")).to_be_visible()
+        slot.locator(".candidate-select").select_option(index=1)
+        expect(slot.locator(".quality-unrecorded")).to_be_visible()
+        self.open_named_page("/research?status=done")
+        expect(self.page.locator(".result-row")).to_have_count(2)
+        _, rows, images = self.download_workbook(self.page.locator("#export-results").click, include_quality=True)
+        self.assertEqual(rows["patient_209", "OD"]["独立 OCT 各图质量"], "1/2 过关，2/2 未记录")
+        self.assertEqual([r["图像质量"] for r in images if r["眼别"] == "OD" and r["模态"] == "独立 OCT"],
+                         ["过关", "未记录"])
 
     def test_single_eye_disease_only_review(self):
         self.visit("patient_260")
@@ -984,7 +1083,12 @@ class ReadingWorkstation(unittest.TestCase):
                     path = f"眼底/{patient}/OCT/{scan}/OCT_f0009.png"
                     url = "/api/images/" + hashlib.sha256(path.encode()).hexdigest()
                     bottom = self.slot(eye, "bottom")
-                    expect(bottom.locator(".candidate-select")).to_be_hidden()
+                    selector = bottom.locator(".candidate-select")
+                    if patient == "patient_209":
+                        expect(selector).to_be_visible()
+                        expect(selector.locator("option")).to_have_count(2)
+                    else:
+                        expect(selector).to_be_hidden()
                     expect(bottom.locator("option").filter(has_text="OCTA")).to_have_count(0)
                     expect(bottom.locator(".source-name")).to_have_text("独立 OCT")
                     expect(bottom.locator(".slot-frame")).to_have_text("帧号 9")
@@ -1308,6 +1412,8 @@ class ReadingWorkstation(unittest.TestCase):
         historical_eye = historical["patient_260", "OD"]
         self.assertEqual((historical_eye["上排默认图质量"], historical_eye["下排默认图质量"]), ("未记录", "未记录"))
         self.assertEqual([item["图像质量"] for item in images], ["未记录", "未记录"])
+        for column in ("彩照 / SLO 各图质量", "独立 OCT 各图质量"):
+            self.assertEqual(historical_eye[column], "1/1 未记录")
         self.visit("patient_260")
         for field in self.fields("OD").all():
             expect(field).to_have_value("")
@@ -1326,7 +1432,8 @@ class ReadingWorkstation(unittest.TestCase):
         self.assertEqual((columns, rows), reviewed)
         self.assertEqual(columns, [
             "任务序号", "本批患者编号", "目标疾病", "眼别", "医生结论", "任务审核状态", "审核参与情况",
-            "上排默认影像来源", "下排默认影像来源", "上排默认图质量", "下排默认图质量", "上排默认影像路径", "下排默认影像路径",
+            "上排默认影像来源", "下排默认影像来源", "上排默认图质量", "下排默认图质量",
+            "彩照 / SLO 各图质量", "独立 OCT 各图质量", "上排默认影像路径", "下排默认影像路径",
             "上排默认拍摄日期", "下排默认拍摄日期", "下排默认原始帧号", "任务标识",
             "额外病种标签", "标注者",
         ])
