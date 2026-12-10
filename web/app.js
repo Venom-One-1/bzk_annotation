@@ -399,6 +399,8 @@ function updateLocation() {
 async function finishTask() {
   const ctx = state.active;
   if (state.busy || !ctx || ctx.conflict || !canComplete(ctx)) return;
+  // Saving can move the current row out of the filter. Use the next row visible at click time.
+  const nextId = neighbors().next?.id;
   setBusy(true);
   try {
     if (!(await saveDraft(ctx))) return;
@@ -418,17 +420,12 @@ async function finishTask() {
     ctx.recovery = '';
     cacheDraft(ctx);
     state.tasks = (await request('/api/tasks')).tasks;
-    const index = state.tasks.findIndex(task => task.id === ctx.task.id);
-    const remaining = [...state.tasks.slice(index + 1), ...state.tasks.slice(0, index)];
-    const next = remaining.find(task => task.status === 'new') || remaining.find(task => task.status === 'draft');
-    if (next) {
-      state.active = await makeSession(await request(apiPath(next.id)));
-      next.status = state.active.task.status;
-      if (state.filter !== 'all' && next.status !== state.filter) state.filter = 'all';
+    if (nextId) {
+      state.active = await makeSession(await request(apiPath(nextId)));
+      state.tasks.find(task => task.id === nextId).status = state.active.task.status;
       updateLocation();
     }
     renderScreen();
-    if (!next) announceAllDone();
   } catch (error) {
     showError('审核结果已保存。下一任务载入失败，请使用任务列表重新打开。');
   } finally {

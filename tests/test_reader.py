@@ -752,7 +752,7 @@ class ReadingWorkstation(unittest.TestCase):
         suggestions = catalog["disease_suggestions"]
         with (ROOT / "docs/concepts.linyan59.en.txt").open(encoding="utf-8", newline="") as source:
             terms = [(row["英文简称"], row["英文全称"]) for row in csv.DictReader(source)]
-        self.assertEqual(len(terms), 59)
+        self.assertEqual(len(terms), 60)
         self.assertEqual([(row["abbreviation"], row["full_name"]) for row in suggestions], terms)
         self.assertEqual([row["key"] for row in suggestions], catalog["disease_vocabulary"])
         self.assertNotIn("No Abnormality", [name for _, name in terms])
@@ -1135,7 +1135,11 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#prev-task")).to_be_disabled()
         expect(self.page.locator("#next-task")).to_be_disabled()
         self.page.locator("#complete-task").click()
-        expect(self.page.locator("#patient-id")).to_have_text("patient_261")
+        expect(self.page.locator("#task-status")).to_have_text("已标注")
+        expect(self.page.locator("#patient-id")).to_have_text("patient_260")
+        expect(self.page.locator("#status-filter option:checked")).to_have_text("标注中")
+        expect(self.page.locator(".task-row")).to_have_count(0)
+        expect(self.toggle("OD", "未见异常")).to_have_attribute("aria-pressed", "true")
         self.page.locator("#status-filter").select_option(label="已标注")
         expect(self.page.locator(".task-row")).to_have_count(1)
         self.page.locator(".task-row").click()
@@ -1247,11 +1251,51 @@ class ReadingWorkstation(unittest.TestCase):
         })
         self.assertEqual(response.status, 200)
 
-    def test_stage3_advance_after_save(self):
-        # Last task wraps to the start, where a draft and a completed task precede the next new task.
+    def test_review_opens_next_list_row_in_every_status(self):
+        destination = "BZK260824:patient_176:BRVO"
+        endpoint = f"{self.url}/api/tasks/{destination}"
+        for status, source_choice in [("未标注", "DR阳性"), ("标注中", "DR阴性"), ("已标注", "DR阳性")]:
+            with self.subTest(status=status):
+                if status != "未标注":
+                    self.seed_review({"id": destination}, complete=status == "已标注")
+                before = self.api.get(endpoint).json()
+                self.visit("patient_175")
+                self.toggle("OD", source_choice).click()
+                self.toggle("OS", source_choice).click()
+                self.page.locator("#complete-task").click()
+
+                expect(self.page.locator("#patient-id")).to_have_text("patient_176")
+                expect(self.page.locator(".task-row[aria-current=true]")).to_have_attribute("data-task", destination)
+                expect(self.page.locator("#task-status")).to_have_text(status)
+                expect(self.page.locator(".task-row[data-patient=patient_175] .row-status")).to_have_text("已标注")
+                expect(self.page.locator(".task-row[data-patient=patient_178] .row-status")).to_have_text("未标注")
+                for side in ("OD", "OS"):
+                    expect(self.toggle(side, "BRVO阴性")).to_have_attribute(
+                        "aria-pressed", "false" if status == "未标注" else "true")
+                after = self.api.get(endpoint).json()
+                for key in ("status", "answers", "revision"):
+                    self.assertEqual(after[key], before[key])
+
+    def test_review_opens_next_row_visible_in_filter_when_clicked(self):
+        for task in ("BZK260824:patient_175:DR", "BZK260824:patient_178:AMD"):
+            self.seed_review({"id": task}, complete=False)
+        self.visit("patient_175")
+        self.page.locator("#status-filter").select_option(label="标注中")
+        matches = self.page.locator(".task-row .row-patient")
+        expect(matches).to_have_text(["patient_175", "patient_178"])
+
+        # A concurrent draft will enter the refreshed list between the two visible rows.
+        self.seed_review({"id": "BZK260824:patient_176:BRVO"}, complete=False)
+        self.page.locator("#complete-task").click()
+        expect(self.page.locator("#patient-id")).to_have_text("patient_178")
+        expect(self.page.locator("#task-status")).to_have_text("标注中")
+        expect(self.page.locator("#status-filter option:checked")).to_have_text("标注中")
+        expect(matches).to_have_text(["patient_176", "patient_178"])
+        expect(self.page.locator(".task-row[aria-current=true]")).to_have_attribute("data-patient", "patient_178")
+        expect(self.toggle("OD", "AMD阴性")).to_have_attribute("aria-pressed", "true")
+
+    def test_stage3_last_row_stays_after_failed_save_and_retry(self):
         tasks = self.api.get(self.url + "/api/tasks").json()["tasks"]
-        self.seed_review(tasks[0], complete=False)
-        self.seed_review(tasks[1], complete=True)
         self.visit(tasks[-1]["patient_id"])
         for side in ("OD", "OS"):
             self.eye(side).get_by_text("PM-CNV阴性", exact=True).click()
@@ -1265,8 +1309,11 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#task-status")).to_have_text("标注中")
         self.page.unroute(endpoint)
         self.page.get_by_role("button", name="重试保存").click()
-        expect(self.page.locator("#patient-id")).to_have_text(tasks[2]["patient_id"])
-        expect(self.page.locator("#count-completed")).to_have_text("2")
+        expect(self.page.locator("#task-status")).to_have_text("已标注")
+        expect(self.page.locator("#patient-id")).to_have_text(tasks[-1]["patient_id"])
+        expect(self.page.locator("#save-state")).to_have_text("审核已完成")
+        expect(self.page.locator("#count-completed")).to_have_text("1")
+        expect(self.page.locator("#next-task")).to_be_disabled()
         stored = self.api.get(f"{self.url}/api/tasks/{tasks[-1]['id']}").json()
         self.assertEqual(stored["status"], "done")
         self.assertTrue(all(answer["choice"] == "negative" for answer in stored["answers"].values()))
@@ -1350,18 +1397,17 @@ class ReadingWorkstation(unittest.TestCase):
         expect(self.page.locator("#save-state")).to_contain_text("核对")
         self.assertEqual(self.api.get(endpoint).json()["answers"]["OD"]["disease_tags"], remote["OD"]["disease_tags"])
 
-    def test_stage3_finish_remaining_draft(self):
+    def test_stage3_complete_last_outstanding_task(self):
         tasks = self.api.get(self.url + "/api/tasks").json()["tasks"]
         for task in tasks[:-1]:
-            self.seed_review(task, complete=(task != tasks[0]))
+            self.seed_review(task, complete=True)
         self.visit(tasks[-1]["patient_id"])
         for side in ("OD", "OS"):
             self.eye(side).get_by_text("PM-CNV阴性", exact=True).click()
         self.page.locator("#complete-task").click()
-        expect(self.page.locator("#patient-id")).to_have_text(tasks[0]["patient_id"])
-        expect(self.page.locator("#task-status")).to_have_text("标注中")
-        self.page.locator("#complete-task").click()
         expect(self.page.locator("#save-state")).to_have_text("全部任务已审核完成")
+        expect(self.page.locator("#patient-id")).to_have_text(tasks[-1]["patient_id"])
+        expect(self.page.locator("#task-status")).to_have_text("已标注")
         expect(self.page.locator("#count-completed")).to_have_text(str(len(tasks)))
         expect(self.page.locator("#complete-task")).to_be_disabled()
 
