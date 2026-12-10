@@ -58,3 +58,4 @@ tigroid fundus,Tigroid Fundus
 VMT,Vitreomacular Traction Syndrome
 VH,Vitreous Hemorrhage
 vitreous opacities,Vitreous Opacities
+PED,Pigment Epithelial Detachment
