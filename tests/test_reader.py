@@ -27,7 +27,8 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class ReadingWorkstation(unittest.TestCase):
+class WorkstationBrowser(unittest.TestCase):
+    manifest_directory = ROOT / "data/BZK260824"
     username = "医生甲"
 
     @classmethod
@@ -49,7 +50,7 @@ class ReadingWorkstation(unittest.TestCase):
                  "--fd", str(listener.fileno()), "--log-level", "warning",
                  "--ssl-certfile", str(cert), "--ssl-keyfile", str(key)],
                 cwd=ROOT,
-                env={**os.environ, "BZK_REVIEW_DB": str(cls.test_db), "BZK_MANIFEST_DIR": str(ROOT / "data/BZK260824"),
+                env={**os.environ, "BZK_REVIEW_DB": str(cls.test_db), "BZK_MANIFEST_DIR": str(cls.manifest_directory),
                      "BZK_CAMPUS_ENTRY": "shared", "BZK_CAMPUS_SHARED_ISSUED_AT": datetime.now(timezone.utc).isoformat(),
                      "BZK_CAMPUS_AUTHORITY": authority},
                 pass_fds=(listener.fileno(),),
@@ -133,6 +134,8 @@ class ReadingWorkstation(unittest.TestCase):
         locator.evaluate("img => img.decode()")
         self.assertGreater(locator.evaluate("img => img.naturalWidth"), 0)
 
+
+class ReadingWorkstation(WorkstationBrowser):
     def test_two_browsers_review_patient_175_independently(self):
         first = self.page
         other_browser = self.playwright.chromium.launch(
@@ -1481,7 +1484,7 @@ class ReadingWorkstation(unittest.TestCase):
             "上排默认影像来源", "下排默认影像来源", "上排默认图质量", "下排默认图质量",
             "彩照 / SLO 各图质量", "独立 OCT 各图质量", "上排默认影像路径", "下排默认影像路径",
             "上排默认拍摄日期", "下排默认拍摄日期", "下排默认原始帧号", "任务标识",
-            "额外病种标签", "标注者",
+            "额外病种标签", "标注者", "最终组别", "最终患者编号",
         ])
         self.assertEqual(set(rows), {("patient_260", "OD")})
         row = rows["patient_260", "OD"]

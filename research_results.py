@@ -29,11 +29,13 @@ COLUMNS = {
     "top_date": "上排默认拍摄日期", "bottom_date": "下排默认拍摄日期",
     "bottom_frame": "下排默认原始帧号", "task_id": "任务标识",
     "extra_diseases": "额外病种标签", "annotator": "标注者",
+    "final_group": "最终组别", "final_patient_id": "最终患者编号",
 }
 IMAGE_COLUMNS = {
     "annotator": "标注者", "number": "任务序号", "task_id": "任务标识", "patient_id": "本批患者编号",
     "eye": "眼别", "modality": "模态", "ordinal": "候选序号", "is_default": "是否默认",
     "path": "影像路径", "frame": "原始帧号", "quality": "图像质量",
+    "final_group": "最终组别", "final_patient_id": "最终患者编号",
 }
 
 
@@ -173,6 +175,7 @@ def filtered_results(request):
             display_tags = display_disease_tags(state.disease_vocabulary, [tag for tag in tags if tag.strip()])
             rows.append({
                 "annotator": annotator, "task_id": task["id"], "number": task["number"], "patient_id": task["patient_id"],
+                "final_group": task["final_group"], "final_patient_id": task["final_patient_id"],
                 "disease": disease, "eye": eye, "conclusion": conclusion,
                 **image_quality_results(reference, answer.get("image_quality", {})),
                 "other_note": answer.get("note", "") if choice == "other" else archived_other.get("note", ""),

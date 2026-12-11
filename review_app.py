@@ -84,6 +84,8 @@ def read_disease_vocabulary(path):
 
 
 def read_catalog(directory):
+    if (directory / "roster.json").is_file():
+        return read_complete_catalog(directory)
     manifest = json.loads((directory / "tasks.json").read_bytes())
     image_bytes = (directory / "eye_images.json").read_bytes()
     if hashlib.sha256(image_bytes).hexdigest() != manifest["image_manifest_sha256"]:
@@ -139,7 +141,13 @@ def read_catalog(directory):
         if not eyes:
             excluded_tasks[task_id] = patient
             continue
-        catalog[task_id] = {"id": task_id, "number": number, "patient_id": patient,
+        final_ids = {(ref["merged_metadata"]["dataset"], ref["merged_metadata"]["patient_id"])
+                     for ref in task["eyes"].values()}
+        if len(final_ids) != 1:
+            raise ValueError(f"最终患者编号不一致 {task_id}")
+        group, final_id = final_ids.pop()
+        catalog[task_id] = {"final_group": group, "final_patient_id": final_id,
+                            "id": task_id, "number": number, "patient_id": patient,
                             "disease": display_disease(manifest["batch"], task["target_disease"]),
                             "eyes": eyes, "research_eyes": research_eyes}
     if rows:
@@ -147,6 +155,60 @@ def read_catalog(directory):
     eligible_eyes = {(task["patient_id"], eye) for task in catalog.values() for eye in task["eyes"]}
     files = {key: record for key, record in files.items() if record[1][:2] in eligible_eyes}
     return catalog, files, excluded_tasks
+
+
+def read_complete_catalog(directory):
+    roster = json.loads((directory / "roster.json").read_bytes())
+    root = Path(roster["image_root"]).resolve(strict=True)
+    rows = {(r["group"], r["patient"], r["eye"]): r for r in roster["eyes"]}
+    if len(rows) != len(roster["eyes"]) or any(group != "眼底组" or eye not in EYES for group, _, eye in rows):
+        raise ValueError("完整范围名单存在重复或错误眼别")
+
+    catalog, files, excluded = read_catalog(directory.parent / "BZK260824")
+    exception = "BZK260824:patient_239:DR"
+    if (catalog[exception]["final_group"], catalog[exception]["final_patient_id"], set(catalog[exception]["eyes"])) != (
+        "青光眼组", "patient_154", set(EYES)
+    ):
+        raise ValueError("patient_239 与审阅通过的保留病例不符")
+    covered = set()
+    for task in catalog.values():
+        for eye in task["eyes"]:
+            identity = (task["final_group"], task["final_patient_id"], eye)
+            if identity not in rows and task["id"] != exception:
+                raise ValueError(f"旧任务超出审阅范围 {task['id']} {eye}")
+            covered.add((*identity, task["disease"]))
+
+    # Add separate tasks for uncovered eyes/targets so a finished review never
+    # silently gains an unanswered eye or changes its original target disease.
+    next_number = max(t["number"] for t in catalog.values()) + 1
+    for identity in sorted(rows):
+        row = rows[identity]
+        group, patient, eye = identity
+        missing = [label for label in row["labels"] if (*identity, label) not in covered]
+        if not missing:
+            continue
+        patient_label = f"{group}/{patient}"
+        image_row = {"patient_id": patient_label, "eye": eye, "visible": True, "source_aliases": row["source_aliases"]}
+        slots = {}
+        for name in SLOT_MODALITIES:
+            if not row[name] or (name == "bottom" and any(c["modality"] != "OCT" for c in row[name])):
+                raise ValueError(f"名单内缺少独立双模态影像 {identity}")
+            image_row[name] = {"status": "available", "missing_reason": None, "default_index": 0, "candidates": row[name]}
+            slots[name] = prepare_slot(image_row, name, root, files)
+        reference = default_sources(image_row, slots)
+        for label in missing:
+            task_id = f"完整范围:{group}:{patient}:{label}"
+            if task_id not in catalog:
+                catalog[task_id] = {"id": task_id, "number": next_number, "patient_id": patient_label,
+                                    "final_group": group, "final_patient_id": patient, "disease": label,
+                                    "eyes": {}, "research_eyes": {}}
+                next_number += 1
+            task = catalog[task_id]
+            task["eyes"][eye] = {"label": "", "note": "", "recommended_labels": [], **slots}
+            task["research_eyes"][eye] = {"label": "", **reference}
+    used = {c["original_url"].rsplit("/", 1)[1] for t in catalog.values() for eye in t["eyes"].values()
+            for name in SLOT_MODALITIES for c in eye[name]["candidates"]}
+    return catalog, {key: files[key] for key in used}, excluded
 
 
 def prepare_slot(row, name, root, files):
@@ -157,13 +219,17 @@ def prepare_slot(row, name, root, files):
     if (slot["status"] != expected or bool(slot["missing_reason"]) != (expected == "missing")
             or (candidates and (type(default) is not int or not 0 <= default < len(candidates)))
             or (not candidates and default is not None) or (candidates and not row["visible"])):
-        raise ValueError(f"无效的展示位 {row['task_id']} {row['eye']} {name}")
+        raise ValueError(f"无效的展示位 {row['patient_id']} {row['eye']} {name}")
     prepared = []
     for candidate in candidates:
         modality = candidate["modality"]
         rel = Path(candidate["path"])
-        if (modality not in SLOT_MODALITIES[name] or rel.is_absolute() or ".." in rel.parts
-                or len(rel.parts) < 4 or rel.parts[1:3] != (row["patient_id"], modality)):
+        if "source_aliases" in row:
+            valid_source = (len(rel.parts) >= 6 and rel.parts[1] in ("3_UseableData", "1_InitialCleanedData")
+                            and [rel.parts[0], *rel.parts[2:4]] in row["source_aliases"] and rel.parts[4] == modality)
+        else:
+            valid_source = len(rel.parts) >= 4 and rel.parts[1:3] == (row["patient_id"], modality)
+        if modality not in SLOT_MODALITIES[name] or rel.is_absolute() or ".." in rel.parts or not valid_source:
             raise ValueError(f"无效的影像来源 {rel}")
         other_eye = "左眼" if row["eye"] == "OD" else "右眼"
         path = (root / rel).resolve(strict=True)
@@ -221,7 +287,7 @@ def tasks(request):
     with closing(sqlite3.connect(state.db_path)) as db:
         reviews = read_scoped_reviews(db, state.catalog, request.scope["annotator"])
     summaries = [
-        {**{k: task[k] for k in ("id", "number", "patient_id", "disease")},
+        {**{k: task[k] for k in ("id", "number", "patient_id", "disease", "final_group", "final_patient_id")},
          "status": reviews.get(task["id"], ("new", {}))[0]}
         for task in state.catalog.values()
     ]
@@ -253,7 +319,7 @@ def task_detail(request):
     task = task_by_id(request)
     with closing(sqlite3.connect(request.app.state.db_path)) as db:
         status, revision, answers = read_review(db, task, request.scope["annotator"])
-    view = {key: task[key] for key in ("id", "number", "patient_id", "disease", "eyes")}
+    view = {key: task[key] for key in ("id", "number", "patient_id", "disease", "final_group", "final_patient_id", "eyes")}
     view["display_tags"] = {
         eye: display_disease_tags(request.app.state.disease_vocabulary, answer["disease_tags"])
         for eye, answer in answers.items()
@@ -447,7 +513,7 @@ async def error_json(request, exc):
 def create_app():
     @asynccontextmanager
     async def lifespan(app):
-        directory = Path(os.environ.get("BZK_MANIFEST_DIR", PROJECT / "data" / "BZK260824"))
+        directory = Path(os.environ.get("BZK_MANIFEST_DIR", PROJECT / "data" / "complete"))
         app.state.catalog, app.state.files, app.state.excluded_tasks = read_catalog(directory)
         app.state.disease_vocabulary = read_disease_vocabulary(PROJECT / "docs" / "concepts.linyan59.en.txt")
         app.state.db_path = Path(os.environ.get("BZK_REVIEW_DB", PROJECT / ".local" / "reviews.sqlite3"))

@@ -57,6 +57,7 @@ function renderRow(data, filters) {
   row.dataset.patient = data.patient_id;
   row.dataset.eye = data.eye;
   put('.patient-id', data.patient_id);
+  element('.patient-id').title = data.final_group + '/' + data.final_patient_id;
   put('.eye-identity', '任务 ' + data.number + ' · ' + (data.eye === 'OD' ? '右眼 OD' : '左眼 OS'));
   put('.disease', data.disease);
   put('.initial-label', data.label || '—');
@@ -130,13 +131,16 @@ async function loadResults() {
     if (!result.snapshot) throw new Error('Missing result snapshot');
     const fragment = document.createDocumentFragment();
     const tasks = new Set();
+    const eyes = new Set();
     for (const data of result.rows) {
       fragment.append(renderRow(data, filters));
       tasks.add(data.task_id);
+      eyes.add(JSON.stringify([data.final_group, data.final_patient_id, data.eye]));
     }
     updateDiseases(result.diseases, filters.get('disease') || '');
     rows.replaceChildren(fragment);
-    byId('result-count').textContent = '共 ' + result.rows.length + ' 眼 · ' + tasks.size + ' 条任务';
+    byId('result-count').textContent = '共 ' + eyes.size + ' 眼 · ' + tasks.size + ' 条任务' +
+      (result.rows.length > eyes.size ? ' · ' + result.rows.length + ' 条逐眼记录' : '');
     const empty = result.rows.length === 0;
     byId('result-table-wrap').hidden = empty;
     message.hidden = !empty;
@@ -163,7 +167,7 @@ async function downloadResults(event) {
   exportLink.setAttribute('aria-disabled', 'true');
   byId('research-error').hidden = true;
   try {
-    await downloadWorkbook(exportLink.href, 'BZK260824_逐眼结果.xlsx', request.signal);
+    await downloadWorkbook(exportLink.href, '北自科前两批_逐眼结果.xlsx', request.signal);
   } catch (error) {
     if (pendingExport !== request) return;
     if (error.status === 409) {

@@ -391,8 +391,12 @@ function navigate(direction) {
 
 function updateLocation() {
   const url = new URL(location.href);
-  if (state.active) url.searchParams.set('patient', state.active.task.patient_id);
-  else url.searchParams.delete('patient');
+  url.searchParams.delete('task');
+  if (state.active) {
+    const task = state.active.task;
+    url.searchParams.set('patient', task.patient_id);
+    if (state.tasks.some(t => t.patient_id === task.patient_id && t.id !== task.id)) url.searchParams.set('task', task.id);
+  } else url.searchParams.delete('patient');
   history.replaceState(history.state, '', url);
 }
 
@@ -460,7 +464,8 @@ function renderList() {
     row.dataset.task = task.id;
     row.dataset.patient = task.patient_id;
     row.querySelector('.row-number').textContent = task.number;
-    row.querySelector('.row-patient').textContent = task.patient_id;
+    const multiple = state.tasks.some(t => t.id !== task.id && t.patient_id === task.patient_id);
+    row.querySelector('.row-patient').textContent = multiple ? task.patient_id + ' · ' + task.disease : task.patient_id;
     const tag = row.querySelector('.row-status');
     tag.textContent = statusNames[task.status];
     tag.dataset.state = filterValues[task.status];
@@ -622,6 +627,7 @@ function buildEye(ctx, eye, readOnly) {
   const labels = {indeterminate: '无法判断', normal: '未见异常', positive: ctx.task.disease + '阳性', negative: ctx.task.disease + '阴性'};
   if (readOnly) {
     const reference = cloneTemplate('research-reference-template');
+    reference.hidden = !details.label && !details.note;
     reference.querySelector('.reference-label').textContent = details.label;
     reference.querySelector('.reference-note-row').hidden = !details.note;
     reference.querySelector('.reference-note').textContent = details.note || '';
@@ -885,6 +891,8 @@ function displayTask(ctx, readOnly) {
   const task = ctx.task;
   byId('task-number').textContent = task.number;
   byId('patient-id').textContent = task.patient_id;
+  const identity = task.final_group + '/' + task.final_patient_id;
+  byId('final-identity').textContent = identity === task.patient_id ? '' : '最终编号 ' + identity;
   byId('target-disease').textContent = task.disease;
   const eyes = byId('eyes');
   choiceSpacing.disconnect();
@@ -1066,7 +1074,7 @@ async function exportReviewed() {
       feedback.textContent = state.active.error;
       return;
     }
-    await downloadWorkbook('/api/research/export.xlsx?status=done', 'BZK260824_已审核结果.xlsx');
+    await downloadWorkbook('/api/research/export.xlsx?status=done', '北自科前两批_已审核结果.xlsx');
     feedback.textContent = '已开始下载';
     feedback.dataset.state = 'done';
   } catch (error) {
@@ -1145,10 +1153,19 @@ async function start() {
     const data = await request(patient ? '/api/tasks?' + new URLSearchParams({patient}) : '/api/tasks');
     state.tasks = data.tasks;
     state.vocabulary = data.disease_suggestions ?? [];
-    const first = patient ? state.tasks.find(task => task.patient_id === patient) : state.tasks[0];
+    const requestedTask = params.get('task');
+    let first = state.tasks[0];
+    if (requestedTask) {
+      first = state.tasks.find(task => task.id === requestedTask);
+    } else if (patient) {
+      first = state.tasks.find(task => task.patient_id === patient);
+      if (!first && !data.requested_patient_excluded) {
+        first = state.tasks.find(task => task.patient_id === '眼底组/' + patient);
+      }
+    }
     renderList();
     setBusy(false);
-    if (patient && !first) {
+    if ((patient || requestedTask) && !first) {
       byId('detail-empty').textContent = data.requested_patient_excluded
         ? '该病例已移出本批标注范围。请从任务列表选择其他病例。'
         : '未找到该病例，请从任务列表选择其他病例。';

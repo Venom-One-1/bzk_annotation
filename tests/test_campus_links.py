@@ -188,6 +188,7 @@ class CampusLinks(unittest.TestCase):
         init_db(reader.state.db_path)
         reader.state.annotator_key = signing_key(reader.state.db_path)
         reader.state.catalog = {"task": {"id": "task", "number": 1, "patient_id": "test", "disease": "DR",
+                                         "final_group": "眼底组", "final_patient_id": "test",
                                          "eyes": {"OD": {}}, "research_eyes": {"OD": {"images": []}}}}
         reader.state.disease_vocabulary = {}
         self.app = self.gateway(reader, self.accounts, AUTHORITY)
