@@ -2,6 +2,7 @@
 
 const statusNames = {new: '未标注', draft: '标注中', done: '已标注'};
 const eyeNames = {OD: '右眼（OD）', OS: '左眼（OS）'};
+const patientIdOrder = new Intl.Collator('en', {numeric: true});
 const state = {tasks: [], vocabulary: [], active: null, busy: true, filter: 'all'};
 const byId = id => document.getElementById(id);
 const apiPath = id => '/api/tasks/' + encodeURIComponent(id);
@@ -16,8 +17,8 @@ async function request(url, options) {
   return response.json();
 }
 
-function currentTasks() {
-  return state.tasks.filter(task => state.filter === 'all' || task.status === state.filter);
+function matchesStatus(task, filter) {
+  return filter === 'all' || task.status === filter;
 }
 
 function qualityCandidates(slot, info) {
@@ -370,17 +371,19 @@ async function switchTask(id, filter = state.filter) {
 
 function changeFilter(filter) {
   return switchTask(() => {
-    const matches = state.tasks.filter(task => filter === 'all' || task.status === filter);
+    const matches = state.tasks.filter(task => matchesStatus(task, filter));
     const previous = matches.find(task => task.id === state.active?.task.id);
     return previous?.id || matches[0]?.id || null;
   }, filter);
 }
 
 function neighbors() {
-  const rows = currentTasks();
-  const number = state.active?.task.number;
-  const previous = rows.filter(task => task.number < number).at(-1);
-  const next = rows.find(task => task.number > number);
+  const active = state.active?.task;
+  if (!active) return {};
+  // A saved draft can leave the active task outside the current filter.
+  const rows = state.tasks.filter(task => matchesStatus(task, state.filter));
+  const previous = rows.filter(task => compareTaskOrder(task, active) < 0).at(-1);
+  const next = rows.find(task => compareTaskOrder(task, active) > 0);
   return {previous, next};
 }
 
@@ -423,7 +426,7 @@ async function finishTask() {
     ctx.confirmed = packAnswers(ctx.task.answers);
     ctx.recovery = '';
     cacheDraft(ctx);
-    state.tasks = (await request('/api/tasks')).tasks;
+    state.tasks = (await request('/api/tasks')).tasks.sort(compareTaskOrder);
     if (nextId) {
       state.active = await makeSession(await request(apiPath(nextId)));
       state.tasks.find(task => task.id === nextId).status = state.active.task.status;
@@ -452,20 +455,36 @@ function announceAllDone() {
   element.textContent = '全部任务已审核完成';
 }
 
+function shortPatientId(patientId) {
+  return patientId.slice(patientId.lastIndexOf('/') + 1);
+}
+
+function compareTaskOrder(a, b) {
+  return patientIdOrder.compare(shortPatientId(a.patient_id), shortPatientId(b.patient_id)) || a.number - b.number;
+}
+
 function renderList() {
   const totals = {new: 0, draft: 0, done: 0};
-  for (const task of state.tasks) totals[task.status]++;
+  const diseasesByPatient = new Map();
+  for (const task of state.tasks) {
+    totals[task.status]++;
+    const patient = shortPatientId(task.patient_id);
+    if (!diseasesByPatient.has(patient)) diseasesByPatient.set(patient, new Set());
+    diseasesByPatient.get(patient).add(task.disease);
+  }
   byId('count-unannotated').textContent = totals.new;
   byId('count-in-progress').textContent = totals.draft;
   byId('count-completed').textContent = totals.done;
   const rows = document.createDocumentFragment();
-  for (const task of currentTasks()) {
+  for (const [index, task] of state.tasks.entries()) {
+    if (!matchesStatus(task, state.filter)) continue;
     const row = cloneTemplate('task-row-template');
     row.dataset.task = task.id;
     row.dataset.patient = task.patient_id;
-    row.querySelector('.row-number').textContent = task.number;
-    const multiple = state.tasks.some(t => t.id !== task.id && t.patient_id === task.patient_id);
-    row.querySelector('.row-patient').textContent = multiple ? task.patient_id + ' · ' + task.disease : task.patient_id;
+    row.querySelector('.row-number').textContent = index + 1;
+    const patient = shortPatientId(task.patient_id);
+    row.querySelector('.row-patient').textContent = diseasesByPatient.get(patient).size > 1
+      ? patient + ' · ' + task.disease : patient;
     const tag = row.querySelector('.row-status');
     tag.textContent = statusNames[task.status];
     tag.dataset.state = filterValues[task.status];
@@ -890,9 +909,11 @@ const choiceSpacing = new ResizeObserver(entries => {
 function displayTask(ctx, readOnly) {
   const task = ctx.task;
   byId('task-number').textContent = task.number;
-  byId('patient-id').textContent = task.patient_id;
+  byId('patient-id').textContent = readOnly ? task.patient_id : shortPatientId(task.patient_id);
   const identity = task.final_group + '/' + task.final_patient_id;
-  byId('final-identity').textContent = identity === task.patient_id ? '' : '最终编号 ' + identity;
+  const finalIdentity = byId('final-identity');
+  finalIdentity.hidden = !readOnly || identity === task.patient_id;
+  finalIdentity.textContent = finalIdentity.hidden ? '' : '最终编号 ' + identity;
   byId('target-disease').textContent = task.disease;
   const eyes = byId('eyes');
   choiceSpacing.disconnect();
@@ -1151,7 +1172,7 @@ async function start() {
   try {
     const patient = params.get('patient');
     const data = await request(patient ? '/api/tasks?' + new URLSearchParams({patient}) : '/api/tasks');
-    state.tasks = data.tasks;
+    state.tasks = data.tasks.sort(compareTaskOrder);
     state.vocabulary = data.disease_suggestions ?? [];
     const requestedTask = params.get('task');
     let first = state.tasks[0];

@@ -6,7 +6,7 @@ import io
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from openpyxl import load_workbook
 from playwright.sync_api import expect
@@ -15,6 +15,7 @@ from test_reader import ROOT, WorkstationBrowser
 
 class CompleteScope(WorkstationBrowser):
     manifest_directory = ROOT / "data/complete"
+    first_patient = "patient_001"
 
     def download_rows(self, button):
         with self.page.expect_download() as event:
@@ -29,6 +30,82 @@ class CompleteScope(WorkstationBrowser):
             return result
         finally:
             book.close()
+
+    def test_patient_order_across_batches_and_filtered_navigation(self):
+        tasks = self.api.get(self.url + "/api/tasks").json()["tasks"]
+        ordered = sorted(tasks, key=lambda task: (int(task["patient_id"].rsplit("_", 1)[1]), task["number"]))
+        rows = self.page.locator(".task-row")
+        numbers = rows.locator(".row-number")
+        expected_numbers = [str(position) for position in range(1, len(ordered) + 1)]
+        expect(numbers).to_have_text(expected_numbers)
+        self.assertEqual(rows.evaluate_all("rows => rows.map(row => row.dataset.task)"),
+                         [task["id"] for task in ordered])
+        positions = {task["number"]: str(position) for position, task in enumerate(ordered, start=1)}
+
+        current = self.page.locator("#task-number")
+        self.page.get_by_text("patient_256 · RVO", exact=True).click()
+        expect(current).to_have_text("82")
+        self.page.locator("#next-task").click()
+        expect(current).to_have_text("298")
+        expect(self.page.locator("#target-disease")).to_have_text("CRVO")
+        for button in self.page.get_by_role("button", name="未见异常", exact=True).all():
+            button.click()
+        self.page.locator("#next-task").click()
+        expect(current).to_have_text("83")
+        expect(self.page.locator("#patient-id")).to_have_text("patient_257")
+        self.page.get_by_role("button", name="未见异常", exact=True).first.click()
+        self.page.locator("#prev-task").click()
+        expect(current).to_have_text("298")
+
+        self.page.locator("#status-filter").select_option(label="标注中")
+        expect(numbers).to_have_text([positions[298], positions[83]])
+        self.page.locator("#complete-task").click()
+        expect(current).to_have_text("83")
+        expect(numbers).to_have_text([positions[83]])
+        self.page.locator("#status-filter").select_option(label="全部状态")
+        expect(numbers).to_have_text(expected_numbers)
+
+    def test_short_patient_names_keep_multidisease_tasks_distinct(self):
+        rows = self.page.locator(".task-row")
+        labels = rows.locator(".row-patient")
+        # The two 256 tasks use different raw patient_id formats but share a short number.
+        for name in ("patient_089", "patient_256 · RVO", "patient_256 · CRVO"):
+            expect(rows.get_by_text(name, exact=True)).to_have_count(1)
+        expect(rows.get_by_text("patient_202", exact=True)).to_have_count(2)
+
+        title = self.page.locator("#patient-id")
+        target = self.page.locator("#target-disease")
+        for number, disease, answer in [(217, "DR", "阳性"), (218, "星状玻璃体变性", "阴性")]:
+            row = rows.filter(has=self.page.get_by_text("patient_088 · " + disease, exact=True))
+            row.click()
+            expect(self.page.locator("#task-number")).to_have_text(str(number))
+            expect(title).to_have_text("patient_088")
+            expect(target).to_have_text(disease)
+            expect(self.page.locator("#final-identity")).to_be_hidden()
+            task_id = "完整范围:眼底组:patient_088:" + disease
+            self.assertEqual(parse_qs(urlsplit(self.page.url).query)["task"], [task_id])
+            choice = self.eye("OD").get_by_role("button", name=disease + answer, exact=True)
+            choice.click()
+            expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
+            self.page.reload()
+            expect(row).to_have_attribute("aria-current", "true")
+            expect(title).to_have_text("patient_088")
+            expect(target).to_have_text(disease)
+            expect(choice).to_have_attribute("aria-pressed", "true")
+
+        self.page.locator("#prev-task").click()
+        expect(target).to_have_text("DR")
+        expect(self.eye("OD").get_by_role("button", name="DR阳性", exact=True)).to_have_attribute("aria-pressed", "true")
+        self.eye("OS").get_by_role("button", name="未见异常", exact=True).click()
+        self.page.locator("#complete-task").click()
+        expect(target).to_have_text("星状玻璃体变性")
+        expect(self.eye("OD").get_by_role("button", name="星状玻璃体变性阴性", exact=True)).to_have_attribute(
+            "aria-pressed", "true")
+        for status, disease in [("标注中", "星状玻璃体变性"), ("已标注", "DR")]:
+            self.page.locator("#status-filter").select_option(label=status)
+            expect(labels).to_have_text(["patient_088 · " + disease])
+            expect(title).to_have_text("patient_088")
+            expect(target).to_have_text(disease)
 
     def test_roster_images_history_and_both_exports(self):
         roster = Path("/data4/lhy/dataset/BeiZiKeData/RawDataLable/前两批数据需标注眼别级标签眼底组患者List/待医生标注眼别名单.csv")
@@ -64,7 +141,8 @@ class CompleteScope(WorkstationBrowser):
             db.execute("INSERT INTO reviews(annotator,task_id,revision,status,answers) VALUES(?,?,7,'draft',?)",
                        (self.username, old, json.dumps({side: {"choice": "positive"} for side in ("OD", "OS")})))
         self.visit("patient_239")
-        expect(self.page.locator("#final-identity")).to_contain_text("青光眼组/patient_154")
+        expect(self.page.locator("#final-identity")).to_be_hidden()
+        expect(self.page.locator(".task-row[aria-current=true] .row-patient")).to_have_text("patient_239")
         expect(self.page.locator("#task-status")).to_have_text("标注中")
         for side in ("OD", "OS"):
             expect(self.eye(side).get_by_role("button", name="DR阳性")).to_have_attribute("aria-pressed", "true")
@@ -81,7 +159,8 @@ class CompleteScope(WorkstationBrowser):
                     self.assertIn("BeiZiKe260807/3_UseableData/眼底/patient_154/", row[slot + "_path"])
         self.page.locator("#complete-task").click()
         self.open_named_page("/?patient=patient_154")
-        expect(self.page.locator("#patient-id")).to_have_text("眼底组/patient_154")
+        expect(self.page.locator("#patient-id")).to_have_text("patient_154")
+        expect(self.page.locator(".task-row[aria-current=true] .row-patient")).to_have_text("patient_154")
         expect(self.page.locator("#task-status")).to_have_text("未标注")
         for side in ("OD", "OS"):
             for slot in ("top", "bottom"):
@@ -96,6 +175,8 @@ class CompleteScope(WorkstationBrowser):
         self.assertEqual({(r["任务标识"], r["医生结论"]) for r in done}, {(old, "DR阳性"), (new, "ERM阴性")})
         for task, label in ((old, "DR阳性"), (new, "ERM阴性")):
             self.open_named_page("/?" + urlencode({"mode": "research", "task": task}))
+            identity = cases[task]["final_group"] + "/patient_154"
+            expect(self.page.locator(".task-heading")).to_contain_text(identity, use_inner_text=True)
             for side in ("OD", "OS"):
                 expect(self.eye(side).locator(".review-conclusion")).to_have_text(label)
                 for slot in ("top", "bottom"):
@@ -107,12 +188,14 @@ class CompleteScope(WorkstationBrowser):
             self.assertEqual({(r["任务标识"], r["最终组别"], r["最终患者编号"], r["眼别"]) for r in rows}, all_rows)
         self.assertEqual(len(main), len(all_rows))
         self.open_named_page("/research?status=done")
+        expect(self.page.locator("#result-count")).to_have_text("共 4 眼 · 2 条任务")
         filtered, _ = self.download_rows(self.page.locator("#export-results"))
         self.assertEqual(filtered, done)
         # A retired batch number must never silently open a different final patient.
         self.open_named_page("/?patient=patient_177")
         expect(self.page.locator("#detail-empty")).to_contain_text("已移出")
-        self.visit("眼底组/patient_010")
+        self.open_named_page("/?" + urlencode({"patient": "眼底组/patient_010"}))
+        expect(self.page.locator("#patient-id")).to_have_text("patient_010")
         expect(self.eye("OD")).to_have_count(0)
         expect(self.eye("OS")).to_be_visible()
         second = "完整范围:眼底组:patient_074:DR"
@@ -120,4 +203,4 @@ class CompleteScope(WorkstationBrowser):
         expect(self.page.locator("#target-disease")).to_have_text("DR")
         self.page.reload()
         expect(self.page.locator("#target-disease")).to_have_text("DR")
-        expect(self.page.locator("#patient-id")).to_have_text("眼底组/patient_074")
+        expect(self.page.locator("#patient-id")).to_have_text("patient_074")

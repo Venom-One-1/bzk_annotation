@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class WorkstationBrowser(unittest.TestCase):
     manifest_directory = ROOT / "data/BZK260824"
+    first_patient = "patient_175"
     username = "医生甲"
 
     @classmethod
@@ -88,7 +89,7 @@ class WorkstationBrowser(unittest.TestCase):
         self.page.on("pageerror", lambda err: self.page_errors.append(str(err)))
         self.page.goto(self.url + "/")
         session = self.enter_username(self.page, self.username)
-        expect(self.page.locator("#patient-id")).to_have_text("patient_175")
+        expect(self.page.locator("#patient-id")).to_have_text(self.first_patient)
         self.api = self.playwright.request.new_context(
             ignore_https_errors=True, extra_http_headers={"Authorization": "Bearer " + session["token"], "Origin": self.url}
         )
