@@ -229,10 +229,14 @@ async function restoreDraft(ctx) {
   }
 }
 
+function isExclusiveChoice(choice) {
+  return choice === 'normal' || choice === 'indeterminate';
+}
+
 function canComplete(ctx) {
   return Object.values(ctx.task.answers).every(answer => {
     const tags = answer.disease_tags.filter(name => name.trim());
-    if (answer.choice === 'normal' || answer.choice === 'indeterminate') return !tags.length;
+    if (isExclusiveChoice(answer.choice)) return !tags.length;
     return !tags.some(isNormalTag) && (answer.choice === 'positive' || answer.choice === 'negative' || tags.length > 0);
   });
 }
@@ -698,10 +702,9 @@ function bindAssessment(ctx, eye, element, answer, labels) {
   input.value = displayTag(saved.at(-1) || '');
 
   function render() {
-    const exclusive = answer.choice === 'normal' || answer.choice === 'indeterminate';
+    element.classList.toggle('exclusive-choice', isExclusiveChoice(answer.choice));
     for (const button of buttons) {
-      button.disabled = (answer.choice === 'indeterminate' && button.value !== 'indeterminate') ||
-        (answer.choice === 'normal' && (button.value === 'positive' || button.value === 'negative'));
+      button.disabled = answer.choice === 'indeterminate' && button.value === 'normal';
       button.setAttribute('aria-pressed', String(button.value === answer.choice));
     }
     chips.replaceChildren();
@@ -727,13 +730,19 @@ function bindAssessment(ctx, eye, element, answer, labels) {
       chip.append(name, remove);
       chips.append(chip);
     }
-    input.disabled = exclusive;
     feedback.textContent = answer.disease_tags.some(isNormalTag)
       ? '请删除历史未见异常标签，或点击“未见异常”确认本眼结论。' : '';
   }
 
+  input.addEventListener('input', () => {
+    if (!input.value || !isExclusiveChoice(answer.choice)) return;
+    answer.choice = null;
+    render();
+    markEdited(ctx, 0);
+  });
+
   function confirm(typed, entry) {
-    if (input.disabled || !typed) return;
+    if (!typed || input.matches(':disabled')) return;
     if (isNormalTag(typed)) {
       feedback.textContent = '请点击“未见异常”按钮确认。';
       return;
@@ -748,7 +757,7 @@ function bindAssessment(ctx, eye, element, answer, labels) {
     }
     input.value = name;
     render();
-    if (!input.disabled) input.select();
+    input.select();
   }
 
   for (const button of buttons) {
@@ -758,7 +767,7 @@ function bindAssessment(ctx, eye, element, answer, labels) {
     button.replaceChildren(mark, labels[button.value]);
     button.addEventListener('click', () => {
       answer.choice = answer.choice === button.value ? null : button.value;
-      if (answer.choice === 'normal' || answer.choice === 'indeterminate') {
+      if (isExclusiveChoice(answer.choice)) {
         answer.disease_tags = [];
         input.value = '';
       }

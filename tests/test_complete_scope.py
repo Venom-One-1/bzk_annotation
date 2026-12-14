@@ -200,6 +200,8 @@ class CompleteScope(WorkstationBrowser):
         expect(self.eye("OS")).to_be_visible()
         second = "完整范围:眼底组:patient_074:DR"
         self.page.locator(f'.task-row[data-task="{second}"]').click()
+        # Both patients have DR, so wait for the selected patient before reloading.
+        expect(self.page.locator("#patient-id")).to_have_text("patient_074")
         expect(self.page.locator("#target-disease")).to_have_text("DR")
         self.page.reload()
         expect(self.page.locator("#target-disease")).to_have_text("DR")

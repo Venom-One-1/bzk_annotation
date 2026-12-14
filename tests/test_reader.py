@@ -647,6 +647,55 @@ class ReadingWorkstation(WorkstationBrowser):
         expect(options).to_have_count(0)
         expect(field).to_have_attribute("aria-expanded", "false")
 
+    def assert_dimmed_dr_controls(self, side):
+        for control in (self.toggle(side, "DR阳性"), self.toggle(side, "DR阴性"), self.fields(side)):
+            expect(control).to_be_enabled()
+            expect(control).to_have_css("background-color", "rgb(241, 243, 242)")
+            expect(control).to_have_css("color", "rgb(104, 112, 110)")
+
+    def test_patient_175_direct_edit_from_normal_or_indeterminate(self):
+        self.visit("patient_175")
+        right = self.toggle("OD", "DR阳性")
+        right.click()
+        left = self.eye("OS")
+        field = self.fields("OS")
+        complete = self.page.locator("#complete-task")
+        selected = left.locator('.choice-label[aria-pressed="true"]')
+
+        for initial in ("未见异常", "无法判断"):
+            for target in ("DR阳性", "DR阴性", "ERM"):
+                with self.subTest(initial=initial, target=target):
+                    self.toggle("OS", initial).click()
+                    expect(selected).to_have_text(initial)
+                    self.assert_dimmed_dr_controls("OS")
+                    expect(complete).to_be_enabled()
+                    if target == "ERM":
+                        field.click()
+                        expect(selected).to_have_text(initial)
+                        self.assert_dimmed_dr_controls("OS")
+                        self.page.keyboard.press("e")
+                        expect(field).to_have_value("e")
+                        expect(selected).to_have_count(0)
+                        expect(self.chips("OS")).to_have_count(0)
+                        expect(complete).to_be_disabled()
+                    else:
+                        self.toggle("OS", target).click()
+                        expect(selected).to_have_text(target)
+                    for control in (self.toggle("OS", "DR阳性"), self.toggle("OS", "DR阴性"), field):
+                        expect(control).to_have_css("background-color", "rgb(255, 255, 255)")
+                    if target == "ERM":
+                        left.get_by_role("option", name="ERM（Macular Epiretinal Membrane）").click()
+                        expect(self.chips("OS")).to_have_text(["ERM"])
+                    expect(complete).to_be_enabled()
+                    expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
+                    self.page.reload()
+                    expect(right).to_have_attribute("aria-pressed", "true")
+                    if target == "ERM":
+                        expect(selected).to_have_count(0)
+                        expect(self.chips("OS")).to_have_text(["ERM"])
+                    else:
+                        expect(selected).to_have_text(target)
+
     def test_patient_175_normal_is_exclusive_and_clears_only_its_eye(self):
         self.visit("patient_175")
         complete = self.page.locator("#complete-task")
@@ -678,11 +727,7 @@ class ReadingWorkstation(WorkstationBrowser):
             expect(normal).to_have_attribute("aria-pressed", "true")
             glyph = normal.locator(".choice-mark").evaluate("el => getComputedStyle(el, '::before').content")
             self.assertEqual(glyph.strip('"'), "√")
-            expect(positive).to_be_disabled()
-            expect(negative).to_be_disabled()
-            self.assertEqual(positive.evaluate("el => getComputedStyle(el).color"),
-                             negative.evaluate("el => getComputedStyle(el).color"))
-            expect(field).to_be_disabled()
+            self.assert_dimmed_dr_controls("OD")
             expect(field).to_have_value("")
             expect(self.chips("OD")).to_have_count(0)
             expect(self.chips("OS")).to_have_text(["左眼独立记录"])
@@ -820,11 +865,10 @@ class ReadingWorkstation(WorkstationBrowser):
         unable.click()
         expect(self.chips("OS")).to_have_count(0)
         expect(self.fields("OS")).to_have_value("")
-        expect(self.fields("OS")).to_be_disabled()
-        for label in ("未见异常", "DR阳性", "DR阴性"):
-            button = self.toggle("OS", label)
-            expect(button).to_be_disabled()
-            expect(button).not_to_have_css("background-color", "rgb(255, 255, 255)")
+        self.assert_dimmed_dr_controls("OS")
+        normal = self.toggle("OS", "未见异常")
+        expect(normal).to_be_disabled()
+        expect(normal).to_have_css("background-color", "rgb(241, 243, 242)")
         unable.click()
         expect(self.fields("OS")).to_be_enabled()
         expect(complete).to_be_disabled()

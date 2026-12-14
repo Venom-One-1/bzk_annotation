@@ -178,7 +178,11 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 .choice-mark::before { content: "○"; }
 [aria-pressed="true"] > .choice-mark::before { content: "√"; }
 .choice-label:hover:enabled { border-color: var(--choice-ink); }
-.choice-label:disabled, .disease-tag:disabled { color: #68706e; background: #f1f3f2; border-color: #cdd2cf; }
+.choice-label:disabled, .disease-tag:disabled,
+.exclusive-choice .choice-label:is([value="positive"], [value="negative"]),
+.exclusive-choice .disease-tag {
+  color: #68706e; background: #f1f3f2; border-color: #cdd2cf;
+}
 .doctor-note-title { display: block; margin: 9px 0 4px; color: var(--secondary); font-size: 18px; }
 .disease-chip {
   position: relative; display: inline-flex; align-items: center; min-height: 33px; max-width: 100%;
