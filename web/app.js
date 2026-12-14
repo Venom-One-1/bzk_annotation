@@ -350,7 +350,7 @@ function setBusy(value) {
   renderControls();
 }
 
-async function switchTask(id, filter = state.filter) {
+async function switchTask(id, {filter = state.filter, reveal = true} = {}) {
   if (state.busy) return;
   const previous = state.active;
   setBusy(true);
@@ -363,7 +363,7 @@ async function switchTask(id, filter = state.filter) {
       if (data) state.tasks.find(task => task.id === data.id).status = data.status;
     }
     state.filter = filter;
-    renderScreen();
+    renderScreen(reveal);
     updateLocation();
   } catch (error) {
     showError('任务载入失败。请检查连接后重试。');
@@ -378,7 +378,7 @@ function changeFilter(filter) {
     const matches = state.tasks.filter(task => matchesStatus(task, filter));
     const previous = matches.find(task => task.id === state.active?.task.id);
     return previous?.id || matches[0]?.id || null;
-  }, filter);
+  }, {filter});
 }
 
 function neighbors() {
@@ -479,25 +479,36 @@ function renderList() {
   byId('count-unannotated').textContent = totals.new;
   byId('count-in-progress').textContent = totals.draft;
   byId('count-completed').textContent = totals.done;
-  const rows = document.createDocumentFragment();
+  const list = byId('task-list');
+  const rows = [];
   for (const [index, task] of state.tasks.entries()) {
     if (!matchesStatus(task, state.filter)) continue;
-    const row = cloneTemplate('task-row-template');
-    row.dataset.task = task.id;
-    row.dataset.patient = task.patient_id;
-    row.querySelector('.row-number').textContent = index + 1;
+    // Keep the scrolled rows in place while selection and review status change.
+    let row = list.children[rows.length];
+    if (row?.dataset.task !== task.id) {
+      row = cloneTemplate('task-row-template');
+      row.dataset.task = task.id;
+      row.dataset.patient = task.patient_id;
+      row.addEventListener('click', () => switchTask(task.id, {reveal: false}));
+    }
     const patient = shortPatientId(task.patient_id);
-    row.querySelector('.row-patient').textContent = diseasesByPatient.get(patient).size > 1
-      ? patient + ' · ' + task.disease : patient;
+    const label = diseasesByPatient.get(patient).size > 1 ? patient + ' · ' + task.disease : patient;
+    const number = row.querySelector('.row-number');
+    const name = row.querySelector('.row-patient');
+    if (number.textContent !== String(index + 1)) number.textContent = index + 1;
+    if (name.textContent !== label) name.textContent = label;
     const tag = row.querySelector('.row-status');
-    tag.textContent = statusNames[task.status];
-    tag.dataset.state = filterValues[task.status];
+    if (tag.dataset.state !== filterValues[task.status]) {
+      tag.textContent = statusNames[task.status];
+      tag.dataset.state = filterValues[task.status];
+    }
     row.setAttribute('aria-current', String(task.id === state.active?.task.id));
-    row.addEventListener('click', () => switchTask(task.id));
-    rows.appendChild(row);
+    rows.push(row);
   }
-  byId('task-list').replaceChildren(rows);
-  byId('list-empty').hidden = !!byId('task-list').childElementCount;
+  if (list.childElementCount !== rows.length || rows.some(row => row.parentNode !== list)) {
+    list.replaceChildren(...rows);
+  }
+  byId('list-empty').hidden = rows.length > 0;
 }
 
 function renderControls() {
@@ -931,7 +942,7 @@ function displayTask(ctx, readOnly) {
   }
 }
 
-function renderScreen() {
+function renderScreen(reveal = true) {
   const ctx = state.active;
   byId('export-feedback').textContent = '';
   showError('');
@@ -948,8 +959,16 @@ function renderScreen() {
   }
   displayTask(ctx, false);
   renderControls();
-  const current = byId('task-list').querySelector('[aria-current=true]');
-  if (current) current.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  if (!reveal) return;
+  const list = byId('task-list');
+  const current = list.querySelector('[aria-current=true]');
+  if (!current) return;
+  const view = list.getBoundingClientRect();
+  const row = current.getBoundingClientRect();
+  // Round outwards to the nearest device pixel when the browser is zoomed.
+  const scale = window.devicePixelRatio;
+  if (row.top < view.top) list.scrollTop -= Math.ceil((view.top - row.top) * scale) / scale;
+  else if (row.bottom > view.bottom) list.scrollTop += Math.ceil((row.bottom - view.bottom) * scale) / scale;
 }
 
 let viewerZoom = 1;

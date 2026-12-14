@@ -31,6 +31,62 @@ class CompleteScope(WorkstationBrowser):
         finally:
             book.close()
 
+    def test_scrolled_list_stays_put_when_selecting_and_completing_tasks(self):
+        page = self.page
+        page.set_viewport_size({"width": 2048, "height": 983})
+        queue = page.locator("#task-list")
+        rows = queue.locator(".task-row")
+        selected = queue.locator('[aria-current="true"] .row-number')
+        top = queue.bounding_box()["y"]
+        page.mouse.move(100, top + 100)
+        page.mouse.wheel(0, round(rows.nth(122).bounding_box()["y"] - top) + 1)
+        page.wait_for_function("document.getElementById('task-list').scrollTop > 0")
+
+        def position():
+            return queue.evaluate("""list => {
+                const {x, y} = list.getBoundingClientRect();
+                const first = document.elementFromPoint(x + 60, y + 1).closest('.task-row');
+                return [list.scrollTop, first.querySelector('.row-number').textContent,
+                        first.getBoundingClientRect().top - y];
+            }""")
+
+        start = position()
+        self.assertEqual(start[1], "123")
+        for number in (130, 136, 125, 132, 129, 130, 136, 125):
+            # Use mouse coordinates so Playwright does not scroll the target into view.
+            box = rows.nth(number - 1).bounding_box()
+            page.mouse.click(100, box["y"] + box["height"] / 2)
+            expect(selected).to_have_text(str(number))
+            self.assertEqual(position(), start)
+
+        for number in (126, 127, 128):
+            for button in page.get_by_role("button", name="未见异常", exact=True).all():
+                button.click()
+            expect(page.locator("#save-state")).to_have_text("草稿已保存")
+            self.assertEqual(position(), start)
+            page.locator("#complete-task").click()
+            expect(selected).to_have_text(str(number))
+            self.assertEqual(position(), start)
+
+        # Click the exposed part of the final visible row, then navigate beyond it.
+        edge = rows.nth(138).bounding_box()
+        page.set_viewport_size({"width": 2048, "height": round(edge["y"] + edge["height"] / 2)})
+        before_click = position()
+        page.mouse.click(100, edge["y"] + 5)
+        expect(selected).to_have_text("139")
+        self.assertEqual(position(), before_click)
+        for button in page.get_by_role("button", name="未见异常", exact=True).all():
+            button.click()
+        page.locator("#complete-task").click()
+        expect(selected).to_have_text("140")
+        expect(rows.nth(139)).to_be_in_viewport(ratio=1)
+        after_review = position()
+        page.locator("#prev-task").click()
+        expect(selected).to_have_text("139")
+        page.locator("#next-task").click()
+        expect(selected).to_have_text("140")
+        self.assertEqual(position(), after_review)
+
     def test_patient_order_across_batches_and_filtered_navigation(self):
         tasks = self.api.get(self.url + "/api/tasks").json()["tasks"]
         ordered = sorted(tasks, key=lambda task: (int(task["patient_id"].rsplit("_", 1)[1]), task["number"]))
