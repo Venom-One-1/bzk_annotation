@@ -65,6 +65,40 @@ class CompleteScope(WorkstationBrowser):
         self.page.locator("#status-filter").select_option(label="全部状态")
         expect(numbers).to_have_text(expected_numbers)
 
+    def test_patient_177_switch_normal_and_indeterminate_per_eye(self):
+        self.page.locator(".task-row").get_by_text("patient_177", exact=True).click()
+        expect(self.page.locator("#patient-id")).to_have_text("patient_177")
+
+        right, left = self.eye("OD"), self.eye("OS")
+        normal = left.get_by_role("button", name="未见异常", exact=True)
+        unable = right.get_by_role("button", name="无法判断", exact=True)
+        selected = '.choice-label[aria-pressed="true"]'
+        right.get_by_role("button", name="未见异常", exact=True).click()
+        left.get_by_role("button", name="无法判断", exact=True).click()
+        expect(right.locator(selected)).to_have_text(["未见异常"])
+        expect(left.locator(selected)).to_have_text(["无法判断"])
+
+        for button, text, border in (
+            (normal, "rgb(0, 0, 0)", "rgb(0, 0, 0)"),
+            (unable, "rgb(96, 57, 130)", "rgb(121, 86, 152)"),
+        ):
+            expect(button).to_be_enabled()
+            expect(button).to_have_css("background-color", "rgb(255, 255, 255)")
+            expect(button).to_have_css("color", text)
+            expect(button).to_have_css("border-top-color", border)
+
+        normal.click()
+        expect(left.locator(selected)).to_have_text(["未见异常"])
+        expect(right.locator(selected)).to_have_text(["未见异常"])
+        unable.click()
+        expect(right.locator(selected)).to_have_text(["无法判断"])
+        expect(left.locator(selected)).to_have_text(["未见异常"])
+        expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
+        self.page.reload()
+        expect(self.page.locator("#patient-id")).to_have_text("patient_177")
+        expect(right.locator(selected)).to_have_text(["无法判断"])
+        expect(left.locator(selected)).to_have_text(["未见异常"])
+
     def test_short_patient_names_keep_multidisease_tasks_distinct(self):
         rows = self.page.locator(".task-row")
         labels = rows.locator(".row-patient")

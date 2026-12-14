@@ -704,7 +704,6 @@ function bindAssessment(ctx, eye, element, answer, labels) {
   function render() {
     element.classList.toggle('exclusive-choice', isExclusiveChoice(answer.choice));
     for (const button of buttons) {
-      button.disabled = answer.choice === 'indeterminate' && button.value === 'normal';
       button.setAttribute('aria-pressed', String(button.value === answer.choice));
     }
     chips.replaceChildren();
