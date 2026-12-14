@@ -141,6 +141,30 @@ class CompleteScope(WorkstationBrowser):
             expect(title).to_have_text("patient_088")
             expect(target).to_have_text(disease)
 
+    def test_reviewed_export_keeps_full_list_numbers_and_labels(self):
+        expected = self.task_list_fields()
+        # Only one target of patient_088 is reviewed. Its label must still include the disease.
+        labels = ["patient_088 · DR", "patient_176", "patient_177", "patient_178", "patient_179", "patient_180"]
+        for count, label in enumerate(labels, 1):
+            self.page.locator(".task-row").get_by_text(label, exact=True).click()
+            expect(self.page.locator(".task-row[aria-current=true] .row-patient")).to_have_text(label)
+            for button in self.page.get_by_role("button", name="未见异常", exact=True).all():
+                button.click()
+            self.page.locator("#complete-task").click()
+            expect(self.page.locator("#count-completed")).to_have_text(str(count))
+
+        self.page.locator("#status-filter").select_option(label="已标注")
+        expect(self.page.locator(".row-patient")).to_have_text(labels)
+        reviewed = self.download_rows(self.page.locator("#export-reviewed"))
+        for rows in reviewed:
+            fields = [(r["任务序号"], r["本批患者编号"]) for r in rows]
+            self.assertEqual(fields, [expected[r["任务标识"]] for r in rows])
+            self.assertEqual(list(dict.fromkeys(fields)), list(zip([80, 154, 155, 156, 157, 158], labels)))
+
+        self.open_named_page("/research?status=done")
+        expect(self.page.locator("#result-count")).to_contain_text("6 条任务")
+        self.assertEqual(self.download_rows(self.page.locator("#export-results")), reviewed)
+
     def test_roster_images_history_and_both_exports(self):
         roster = Path("/data4/lhy/dataset/BeiZiKeData/RawDataLable/前两批数据需标注眼别级标签眼底组患者List/待医生标注眼别名单.csv")
         with roster.open(encoding="utf-8-sig", newline="") as stream:
@@ -151,6 +175,7 @@ class CompleteScope(WorkstationBrowser):
         expected.update(extra)
         tasks = self.api.get(self.url + "/api/tasks").json()["tasks"]
         expect(self.page.locator(".task-row")).to_have_count(len(tasks))
+        list_fields = self.task_list_fields()
         cases = {}
         old_eyes = set()
         all_rows = set()
@@ -220,6 +245,9 @@ class CompleteScope(WorkstationBrowser):
         main, images = self.download_rows(self.page.locator("#export-results"))
         for rows in (main, images):
             self.assertEqual({(r["任务标识"], r["最终组别"], r["最终患者编号"], r["眼别"]) for r in rows}, all_rows)
+            self.assertEqual([(r["任务序号"], r["本批患者编号"]) for r in rows],
+                             [list_fields[r["任务标识"]] for r in rows])
+            self.assertEqual(list(dict.fromkeys(r["任务序号"] for r in rows)), list(range(1, len(tasks) + 1)))
         self.assertEqual(len(main), len(all_rows))
         self.open_named_page("/research?status=done")
         expect(self.page.locator("#result-count")).to_have_text("共 4 眼 · 2 条任务")

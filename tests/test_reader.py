@@ -123,6 +123,13 @@ class WorkstationBrowser(unittest.TestCase):
         self.open_named_page(f"/?patient={patient}")
         expect(self.page.locator("#patient-id")).to_have_text(patient)
 
+    def task_list_fields(self):
+        rows = self.page.locator(".task-row").evaluate_all("""items => items.map(row => [
+            row.dataset.task, Number(row.querySelector('.row-number').textContent),
+            row.querySelector('.row-patient').textContent
+        ])""")
+        return {task: (number, label) for task, number, label in rows}
+
     def eye(self, side):
         return self.page.locator(f".eye-card[data-eye='{side}']")
 
@@ -1579,6 +1586,7 @@ class ReadingWorkstation(WorkstationBrowser):
                 else:
                     expect(self.page.locator("#save-state")).to_have_text("草稿已保存")
 
+        list_fields = self.task_list_fields()
         self.page.locator("#research-link").click()
         expect(self.page.locator("#result-count")).to_contain_text("212")
         reviewed = self.page.locator(".result-row[data-patient=patient_187][data-eye=OS]")
@@ -1594,7 +1602,7 @@ class ReadingWorkstation(WorkstationBrowser):
         self.assertEqual(len(eyes), 276)
         titles = {"positive": "阳性", "negative": "阴性"}
         modalities = {"CFP": "彩照（CFP）", "SLO": "SLO", "OCT": "独立 OCT", "OCTA": "OCTA 结构 B 扫描"}
-        for number, task in enumerate(tasks, 1):
+        for task in tasks:
             patient = task["patient_id"]
             status, answers = cases.get(patient, ("未标注", {}))
             disease = "PM-CNV" if task["target_disease"] == "CNV" else task["target_disease"]
@@ -1607,7 +1615,7 @@ class ReadingWorkstation(WorkstationBrowser):
                         continue
                     row = all_rows[patient, side]
                     self.assertEqual(row["任务标识"], task["task_id"])
-                    self.assertEqual(row["任务序号"], number)
+                    self.assertEqual((row["任务序号"], row["本批患者编号"]), list_fields[task["task_id"]])
                     self.assertEqual(row["目标疾病"], disease)
                     self.assertEqual(row["任务审核状态"], status)
                     self.assertEqual(row["审核参与情况"], "参与审核")

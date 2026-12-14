@@ -220,9 +220,29 @@ def write_sheet(sheet, columns, rows):
         width = max(14, len(name) * 2 + 2)
         if key.endswith("_path") or key in ("path", "extra_diseases"):
             width = 54
-        elif key == "task_id" or key.endswith("_all_quality"):
+        elif key in ("task_id", "patient_id") or key.endswith("_all_quality"):
             width = 30
         sheet.column_dimensions[get_column_letter(i)].width = width
+
+
+def task_list_fields(catalog):
+    """Match the sidebar's numbering and disease labels before applying any export filters."""
+    patients = {key: task["patient_id"].rsplit("/", 1)[-1] for key, task in catalog.items()}
+    diseases = {}
+    for key, task in catalog.items():
+        diseases.setdefault(patients[key], set()).add(task["disease"])
+
+    def order(key):
+        parts = re.split(r"([0-9]+)", patients[key])
+        return [int(part) if part.isdecimal() else part for part in parts], catalog[key]["number"]
+
+    fields = {}
+    for number, key in enumerate(sorted(catalog, key=order), 1):
+        patient = patients[key]
+        if len(diseases[patient]) > 1:
+            patient += " · " + catalog[key]["disease"]
+        fields[key] = {"number": number, "patient_id": patient}
+    return fields
 
 
 def export_results(request):
@@ -230,7 +250,9 @@ def export_results(request):
     expected = request.query_params.get("snapshot")
     if expected is not None and result["snapshot"] != expected:
         raise HTTPException(409, "筛选结果已更新，请刷新研究结果后重新导出")
-    rows = result["rows"]
+    fields = task_list_fields(request.app.state.catalog)
+    rows = [{**row, **fields[row["task_id"]]} for row in result["rows"]]
+    rows.sort(key=lambda row: row["number"])
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = "逐眼审核结果"
