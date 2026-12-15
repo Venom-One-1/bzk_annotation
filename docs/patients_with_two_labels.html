@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双标签患者清单 · 北自科前两批</title>
+<style>
+:root{color-scheme:light;--ink:#183337;--teal:#10675e;--sub:#496368;--line:#d6e3e0;--tint:#e7f2ef}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f8f7;color:var(--ink);font:16px/1.55 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+main{max-width:1100px;margin:auto;padding:32px 28px 44px}
+header{border-top:5px solid var(--teal);padding:18px 0}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--teal);font-size:14px;font-weight:600}
+button{background:white;border:1px solid #b6cfcb;color:var(--teal);border-radius:6px;padding:5px 14px;font:inherit;cursor:pointer}
+button:hover{background:var(--tint)}
+h1{margin:6px 0;font-size:clamp(26px,4vw,34px);line-height:1.3}
+p{margin:0}
+strong{color:var(--teal)}
+table{width:100%;border-spacing:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:white;font-size:15px}
+caption{text-align:left;color:var(--sub);font-size:14px;padding-bottom:10px}
+th,td{text-align:left;padding:12px 16px}
+thead th{background:var(--tint);color:#22544f;font-size:14px}
+thead span{margin-left:12px;font-weight:400;color:var(--sub);font-size:13px}
+tbody tr+tr>*{border-top:1px solid var(--line)}
+tbody tr:hover{background:#f5faf9}
+tr>*+*{border-left:1px solid var(--line)}
+code{font:0.97em ui-monospace,"Cascadia Mono",Consolas,monospace}
+th code{font-weight:700}
+.task{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.task b{font-weight:600}
+.ref{color:var(--sub);white-space:nowrap;font-size:14px}
+.ref span{display:inline-block;text-align:right;min-width:3ch;margin-right:10px;font-variant-numeric:tabular-nums}
+mark{background:#fff0cf;color:#7a470b;border-radius:4px;padding:1px 4px;font-weight:600}
+aside{margin:18px 0 14px;padding:12px 16px;border-left:3px solid #b47c30;background:#fffaf0;color:#593f20;font-size:14px}
+h2{margin:0 0 3px;font-size:16px}
+footer{font-size:13px;color:var(--sub)}
+@media screen and (max-width:860px){
+  main{padding:18px 16px}
+  .task{display:grid;gap:2px}
+  .ref span{min-width:0}
+  th,td{padding:10px}
+  thead span{display:none}
+}
+@media screen and (max-width:560px){
+  table,tbody,tr,th,td{display:block}
+  table{border:0;background:transparent}
+  caption{display:block}
+  thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+  tbody tr{border:1px solid var(--line);border-radius:8px;background:white;overflow:hidden;margin-bottom:10px}
+  tbody tr+tr>*,tr>*+*{border:0}
+  tbody th{background:var(--tint)}
+  th,td{padding:7px 10px}
+  .task{display:flex;flex-wrap:wrap;gap:4px}
+  .meta{font-size:12px}
+  button{padding:4px 8px}
+}
+@page{size:A4 portrait;margin:14mm}
+@media print{
+  body{background:white;font-size:10pt}
+  main{padding:0}
+  button{display:none}
+  h1{font-size:19pt}
+  th,td{padding:9px 7px}
+  thead th,table,caption,.ref,aside{font-size:9pt}
+  thead span,footer{font-size:8pt}
+  .task{gap:4px}
+  .ref span{margin-right:5px}
+  mark{text-decoration:underline;padding:0}
+  tr,aside{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="meta"><span>北自科前两批　/　眼底组　·　<time datetime="2026-12-15">2026-12-15</time></span><button type="button" onclick="window.print()">打印清单</button></div>
+  <h1>双标签患者清单</h1>
+  <p>原始名单的 255 位患者中，<strong>10 位</strong>有两个不同的患者级标签。两条任务在左栏使用同一编号的有 7 位，使用不同编号的有 3 位。</p>
+</header>
+<table>
+  <caption>序号取自标注页左侧的“全部状态”列表。<mark>高亮编号</mark>表示该任务的左栏编号与最终患者编号不同。</caption>
+  <thead>
+    <tr><th scope="col">最终患者编号</th><th scope="col">标签一 <span>左栏序号 / 患者编号</span></th><th scope="col">标签二 <span>左栏序号 / 患者编号</span></th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row"><code>patient_016</code></th>
+      <td><div class="task"><b>RVO</b><span class="ref"><span>14</span><code>patient_016</code></span></div></td>
+      <td><div class="task"><b>星状玻璃体变性</b><span class="ref"><span>15</span><code>patient_016</code></span></div></td>
+    </tr>
+    <tr>
+      <th scope="row"><code>patient_025</code></th>
+      <td><div class="task"><b>DR</b><span class="ref"><span>23</span><code>patient_025</code></span></div></td>
+      <td><div class="task"><b>星状玻璃体变性</b><span class="ref"><span>24</span><code>patient_025</code></span></div></td>
+    </tr>
+    <tr>
+      <th scope="row"><code>patient_027</code></th>
+      <td><div class="task"><b>AMD</b><span class="ref"><span>26</span><code>patient_027</code></span></div></td>
+      <td><div class="task"><b>PM-CNV</b><span class="ref"><span>264</span><mark><code>patient_290</code></mark></span></div></td>
+    </tr>
+    <tr>
+      <th scope="row"><code>patient_028</code></th>
+      <td><div class="task"><b>AMD</b><span class="ref"><span>27</span><code>patient_028</code></span></div></td>
+      <td><div class="task"><b>PM-CNV</b><span class="ref"><span>210</span><mark><code>patient_233</code></mark></span></div></td>
+    </tr>
+    <tr>
+      <th scope="row"><code>patient_074</code></th>
+      <td><div class="task"><b>AMD</b><span class="ref"><span>67</span><code>patient_074</code></span></div></td>
+      <td><div class="task"><b>DR</b><span class="ref"><span>68</span><code>patient_074</code></span></div></td>
+    </tr>
+    <tr>
+      <th scope="row"><code>patient_075</code></th>
+      <td><div class="task"><b>AMD</b><span class="ref"><span>69</span><code>patient_075</code></span></div></td>
+      <td><div class="task"><b>CRVO</b><span class="ref"><span>70</span><code>patient_075</code></span></div></td>
+    </tr>
+    <tr>
+      <th scope="row"><code>patient_088</code></th>
+      <td><div class="task"><b>DR</b><span class="ref"><span>80</span><code>patient_088</code></span></div></td>
+      <td><div class="task"><b>星状玻璃体变性</b><span class="ref"><span>81</span><code>patient_088</code></span></div></td>
+    </tr>
+    <tr>
+      <th scope="row"><code>patient_100</code></th>
+      <td><div class="task"><b>BRVO</b><span class="ref"><span>154</span><mark><code>patient_176</code></mark></span></div></td>
+      <td><div class="task"><b>青光眼</b><span class="ref"><span>91</span><code>patient_100</code></span></div></td>
+    </tr>
+    <tr>
+      <th scope="row"><code>patient_120</code></th>
+      <td><div class="task"><b>DR</b><span class="ref"><span>109</span><code>patient_120</code></span></div></td>
+      <td><div class="task"><b>RVO</b><span class="ref"><span>110</span><code>patient_120</code></span></div></td>
+    </tr>
+    <tr>
+      <th scope="row"><code>patient_131</code></th>
+      <td><div class="task"><b>CRVO</b><span class="ref"><span>117</span><code>patient_131</code></span></div></td>
+      <td><div class="task"><b>青光眼</b><span class="ref"><span>118</span><code>patient_131</code></span></div></td>
+    </tr>
+  </tbody>
+</table>
+<aside>
+  <h2>单独核对 · <code>patient_256</code>（未计入上表）</h2>
+  <p>原始名单只列 CRVO。标注页同时保留了第 234 项 RVO（右眼）和第 235 项 CRVO（双眼）。因此，左栏中同一编号对应两个目标病的有 8 位。再计入跨编号的 3 位，共 11 位患者有两个任务目标病。</p>
+</aside>
+<footer>
+  <p>依据《待医生标注眼别名单.csv》的“患者级标签”列，按最终组别和最终患者编号合并左右眼，同一标签只计一次。逐眼审核结论和医生添加的额外病种不参与统计。</p>
+  <p>已对照前两批全部 277 项任务核查。表中 10 位患者的两个标签各对应一项双眼任务，共 20 项。</p>
+</footer>
+</main>
+</body>
+</html>
