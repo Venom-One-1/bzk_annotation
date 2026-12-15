@@ -13,6 +13,8 @@ from openpyxl.utils import get_column_letter
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
 
+from review_answers import has_disease_name, read_scoped_reviews, targets
+
 
 HISTORICAL_ANNOTATOR = "历史未署名"
 STATUSES = {"new": "未标注", "draft": "标注中", "done": "已标注"}
@@ -68,47 +70,6 @@ def default_sources(eye, slots):
     return result
 
 
-def has_disease_name(answer):
-    return any(re.search(r"[^\s\ufeff]", tag) for tag in answer.get("disease_tags", ()))
-
-
-def is_no_abnormality(tag):
-    # Older clients stored the vocabulary key or the doctor's literal text.
-    return re.sub(r"[\s_\ufeff]+", " ", tag.casefold()).strip() in {"no abnormality", "未见异常"}
-
-
-def has_only_normal_tags(answer):
-    tags = [tag for tag in answer["disease_tags"] if re.search(r"[^\s\ufeff]", tag)]
-    return answer["choice"] is None and bool(tags) and all(is_no_abnormality(tag) for tag in tags)
-
-
-def scoped_review(task, stored_status, stored_answers):
-    """Project stored answers and progress onto the eyes that are still eligible."""
-    answers = {
-        eye: {"choice": None, "note": "", "doctor_note": "", "selected_labels": [],
-              "disease_tags": ["", "", ""], **stored_answers.get(eye, {})}
-        for eye in task["eyes"]
-    }
-    for answer in answers.values():
-        if not answer.get("unresolved_normal_tag") and has_only_normal_tags(answer):
-            # A solitary older finding has the same meaning as the explicit button.
-            # Keep mixed findings intact for the doctor to resolve.
-            answer.update(choice="normal", disease_tags=["", "", ""])
-    if stored_answers.keys() - answers.keys() and not any(
-        a["choice"] or has_disease_name(a) or a["note"].strip() or a["doctor_note"].strip() or a["selected_labels"]
-        or any(a.get("image_quality", {}).values())
-        for a in answers.values()
-    ):
-        return "new", answers
-    return stored_status, answers
-
-
-def read_scoped_reviews(db, catalog, annotator):
-    rows = db.execute("SELECT task_id, status, answers FROM reviews WHERE annotator = ?", (annotator,))
-    return {task_id: scoped_review(catalog[task_id], status, json.loads(answers))
-            for task_id, status, answers in rows if task_id in catalog}
-
-
 def display_disease_tags(vocabulary, tags):
     names = []
     for tag in tags:
@@ -138,6 +99,22 @@ def image_quality_results(reference, quality):
     return result
 
 
+def eye_conclusion(task, answer, disease_filter, choice_filter):
+    """Match the requested target and polarity together, but keep the whole eye in the result."""
+    findings = answer.get("choices", {})
+    if findings:
+        if choice_filter and not any(value == choice_filter and (not disease_filter or name == disease_filter)
+                                     for name, value in findings.items()):
+            return None
+        suffix = {"positive": "阳性", "negative": "阴性"}
+        return ", ".join(name + suffix[findings[name]] for name in targets(task) if name in findings)
+    choice = answer.get("choice") or ("disease_only" if has_disease_name(answer) else "unanswered")
+    if choice_filter and choice != choice_filter:
+        return None
+    return {"indeterminate": "无法判断", "normal": "未见异常", "positive": task["disease"] + "阳性",
+            "negative": task["disease"] + "阴性", "other": "其他", "disease_only": "仅填写病种"}.get(choice, "")
+
+
 def filtered_results(request):
     query = request.query_params
     disease_filter = query.get("disease", "")
@@ -154,23 +131,19 @@ def filtered_results(request):
     uri = state.db_path.resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         reviews = read_scoped_reviews(db, state.catalog, annotator)
-    diseases = sorted({task["disease"] for task in state.catalog.values()})
+    diseases = sorted({name for task in state.catalog.values() for name in targets(task)})
     rows = []
     for task in state.catalog.values():
         disease = task["disease"]
         status, answers = reviews.get(task["id"], ("new", {}))
-        if (disease_filter and disease != disease_filter) or (status_filter and status != status_filter):
+        if (disease_filter and disease_filter not in targets(task)) or (status_filter and status != status_filter):
             continue
         for eye, reference in task["research_eyes"].items():
             answer = answers.get(eye, {})
             tags = answer.get("disease_tags", ["", "", ""])
-            choice = answer.get("choice")
-            if not choice:
-                choice = "disease_only" if has_disease_name(answer) else "unanswered"
-            if choice_filter and choice_filter != choice:
+            conclusion = eye_conclusion(task, answer, disease_filter, choice_filter)
+            if conclusion is None:
                 continue
-            conclusion = {"indeterminate": "无法判断", "normal": "未见异常", "positive": disease + "阳性", "negative": disease + "阴性",
-                          "other": "其他", "disease_only": "仅填写病种"}.get(choice, "")
             archived_other = answer.get("legacy_other", {})
             display_tags = display_disease_tags(state.disease_vocabulary, [tag for tag in tags if tag.strip()])
             rows.append({
@@ -178,7 +151,7 @@ def filtered_results(request):
                 "final_group": task["final_group"], "final_patient_id": task["final_patient_id"],
                 "disease": disease, "eye": eye, "conclusion": conclusion,
                 **image_quality_results(reference, answer.get("image_quality", {})),
-                "other_note": answer.get("note", "") if choice == "other" else archived_other.get("note", ""),
+                "other_note": answer.get("note", "") if answer.get("choice") == "other" else archived_other.get("note", ""),
                 "disease_tags": display_tags,
                 "doctor_note": answer.get("doctor_note", ""), "status": STATUSES[status],
                 "participation": "参与审核",
@@ -210,7 +183,7 @@ def write_sheet(sheet, columns, rows):
                     raise HTTPException(422, f"{row['patient_id']} {row['eye']} 的{columns[key]}含 Excel 不支持的字符")
                 cell.value = value
                 cell.data_type = "s"  # Including strings beginning with '='.
-                if key.endswith("_all_quality"):
+                if key.endswith("_all_quality") or key in ("disease", "conclusion"):
                     cell.alignment = Alignment(wrap_text=True)
             else:
                 cell.value = value
@@ -220,7 +193,7 @@ def write_sheet(sheet, columns, rows):
         width = max(14, len(name) * 2 + 2)
         if key.endswith("_path") or key in ("path", "extra_diseases"):
             width = 54
-        elif key in ("task_id", "patient_id") or key.endswith("_all_quality"):
+        elif key in ("task_id", "patient_id", "disease", "conclusion") or key.endswith("_all_quality"):
             width = 30
         sheet.column_dimensions[get_column_letter(i)].width = width
 

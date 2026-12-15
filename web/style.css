@@ -130,6 +130,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 .save-state:empty { display: none; }
 .save-state[data-state="error"] { color: #963e1b; }
 .save-state button { margin-left: 4px; padding: 1px 6px; border: 1px solid #cda78e; border-radius: 3px; color: #794320; background: #fff8ef; font-size: 11px; }
+#review-warnings { white-space: pre-line; }
 .app-error { border: 1px solid #d5a984; background: #fff4e8; color: #864319; padding: 9px 13px; border-radius: 5px; font-size: 13px; margin-bottom: 12px; overflow-wrap: anywhere; }
 
 .eye-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(9px, 1vw, 18px); align-items: stretch; }
@@ -158,14 +159,14 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 .disease-chips { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 .disease-chips:not(:empty) { margin-top: 9px; }
 .choice-label {
-  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-height: 33px; padding: 4px 10px;
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-height: 33px; padding: 2px 8px;
   color: var(--choice-ink); border: 1px solid var(--choice-border); border-radius: 5px; background: #fff; font-weight: 550;
 }
 @container (max-width: 33rem) {
-  .choice-label { font-size: clamp(13px, 3.2cqw, 16px); padding-inline: 5px; gap: 3px; }
+  .choice-label { font-size: clamp(13px, 3.2cqw, 16px); padding-inline: 3px; gap: 3px; }
 }
 @container (min-width: 23rem) and (max-width: 26rem) {
-  .choice-label { padding-inline: 2px; }
+  .choice-label { padding-inline: 0; }
 }
 @container (max-width: 23rem) {
   .choice-label { font-size: 16px; }
@@ -176,7 +177,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 .choice-label[value="negative"] { --choice-border: #91b9a2; --choice-ink: #1d6344; }
 .choice-mark { width: 1em; text-align: center; line-height: 1; }
 .choice-mark::before { content: "○"; }
-[aria-pressed="true"] > .choice-mark::before { content: "√"; }
+[aria-pressed="true"] .choice-mark::before { content: "√"; }
 .choice-label:hover:enabled { border-color: var(--choice-ink); }
 .choice-label:disabled, .disease-tag:disabled,
 .exclusive-choice .choice-label:is([value="positive"], [value="negative"]),
@@ -216,10 +217,17 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 .slot-heading { flex-wrap: wrap; min-height: 29px; padding: 4px 0; gap: 6px; }
 .slot-title { font-size: 14px; line-height: 1.45; font-weight: 650; margin: 0; }
 .quality-toggle {
-  display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 2px 7px;
+  display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 0 5px;
   color: #52615c; background: #fff; border: 1px solid #bbc9c3; border-radius: 4px; font-size: 14px;
 }
-.quality-toggle[aria-pressed="true"] { color: #79411a; background: #fff3e8; border-color: #bc885d; }
+/* Swap the inner and outer border widths to keep the same total even at fractional zoom. */
+.choice-face { display: inline-flex; align-items: center; gap: inherit; border: 2px solid transparent; }
+[aria-pressed="true"] > .choice-face { border-width: 1px; }
+.choice-label[aria-pressed="true"], .quality-toggle[aria-pressed="true"] {
+  border: 2px solid currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.quality-toggle[aria-pressed="true"] { color: #79411a; background: #fff3e8; }
 .quality-toggle:hover:enabled { border-color: currentColor; }
 .quality-unrecorded { color: var(--secondary); font-size: 12px; }
 .source-name { margin-left: auto; color: var(--secondary); text-align: right; font-size: 11px; line-height: 1.45; }

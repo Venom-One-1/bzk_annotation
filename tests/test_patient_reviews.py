@@ -1,0 +1,147 @@
+"""Projection and save rules for consolidated tasks, using only a temporary database."""
+
+import json
+import sqlite3
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+
+from starlette.exceptions import HTTPException
+
+from review_app import PROJECT, init_db, read_catalog, read_review, validate_review, write_review
+from research_results import eye_conclusion, read_scoped_reviews
+
+
+def multi(choices=None, choice=None, tags=()):
+    return {"choice": choice, "choices": choices or {}, "disease_tags": list(tags), "image_quality": {}}
+
+
+class PatientReviewTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.catalog, _, _ = read_catalog(PROJECT / "data/complete")
+        cls.tasks = {t["patient_id"]: t for t in cls.catalog.values() if "sources" in t}
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name) / "reviews.sqlite3"
+        init_db(self.path)
+        self.task = self.tasks["patient_016"]
+
+    def seed(self, number, answers, status="done", user="甲"):
+        old = next(s for s in self.task["sources"] if s["number"] == number)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("INSERT INTO reviews(annotator,task_id,status,revision,answers) VALUES(?,?,?,5,?)",
+                       (user, old["id"], status, json.dumps(answers)))
+
+    def load(self, user="甲"):
+        with closing(sqlite3.connect(self.path)) as db:
+            status, revision, answers = read_review(db, self.task, user)
+            state = read_scoped_reviews(db, self.catalog, user)
+            if self.task["id"] in state:
+                self.assertEqual(state[self.task["id"]], (status, answers))
+        return status, revision, answers
+
+    def save(self, answers, revision=0, complete=False):
+        body = {"answers": answers, "revision": revision, "complete": complete}
+        validate_review(body, self.task)
+        return write_review(self.path, self.task, body, "甲")
+
+    def test_polarities_require_a_known_target_and_all_targets_for_completion(self):
+        before = self.load()
+        for invalid in (multi({"RVO": "positive"}, "normal"), multi({"RVO": "normal"}),
+                        multi({"DR": "positive"}), multi(choice="positive"), multi(choice="normal", tags=["ERM"]),
+                        {"choice": None, "disease_tags": []}):
+            with self.assertRaises(HTTPException) as error:
+                self.save({"OD": invalid, "OS": multi(choice="normal")})
+            self.assertEqual(error.exception.status_code, 422)
+        self.assertEqual(before, self.load())
+        answers = {"OD": multi({"星状玻璃体变性": "negative"}, tags=["ERM"]), "OS": multi(choice="indeterminate")}
+        self.assertEqual(self.save(answers), {"revision": 1, "status": "draft"})
+        with self.assertRaises(HTTPException) as error:
+            self.save(answers, 1, complete=True)
+        self.assertEqual(error.exception.status_code, 422)
+        answers["OD"]["choices"]["RVO"] = "positive"
+        self.assertEqual(self.save(answers, 1, complete=True), {"revision": 2, "status": "done"})
+        with self.assertRaises(HTTPException) as error:
+            self.save(answers, 1)
+        self.assertEqual(error.exception.status_code, 409)
+        answer = self.load()[2]["OD"]
+        self.assertEqual(eye_conclusion(self.task, answer, "RVO", "positive"), "RVO阳性, 星状玻璃体变性阴性")
+        self.assertIsNone(eye_conclusion(self.task, answer, "RVO", "negative"))
+
+    def test_two_old_reviews_combine_only_for_their_author(self):
+        self.seed(151, {"OD": {"choice": "positive", "disease_tags": ["ERM"]}, "OS": {"choice": "normal"}})
+        self.seed(152, {"OD": {"choice": "positive"}, "OS": {"choice": "normal"}}, user="乙")
+        status, _, answers = self.load()
+        self.assertEqual(status, "draft")
+        self.assertEqual(answers["OD"]["choices"], {"RVO": "positive"})
+        self.seed(152, {"OD": {"choice": "negative", "disease_tags": ["ERM", "RAM"]}, "OS": {"choice": "normal"}})
+        status, _, answers = self.load()
+        self.assertEqual(status, "done")
+        self.assertEqual(answers["OD"]["choices"], {"RVO": "positive", "星状玻璃体变性": "negative"})
+        self.assertEqual(answers["OD"]["disease_tags"], ["ERM", "RAM"])
+        self.assertEqual(answers["OS"]["choice"], "normal")
+        self.assertEqual(answers["OS"]["choices"], {})
+        self.assertEqual(self.load("乙")[0], "draft")
+        self.assertEqual(self.load("丙")[0], "new")
+
+    def test_split_eyes_quality_and_retired_source_are_preserved(self):
+        self.task = self.tasks["patient_137"]
+        od = next(s for s in self.task["sources"] if s["number"] == 6)
+        url = od["research_eyes"]["OD"]["images"][0]["original_url"]
+        self.seed(6, {"OD": {"choice": "positive", "image_quality": {url: True}}, "OS": {"choice": "negative"}})
+        status, _, answers = self.load()
+        self.assertEqual(status, "draft")
+        self.assertIsNone(answers["OS"]["choice"])  # previously excluded eye is not an assessment
+        self.assertTrue(answers["OD"]["image_quality"][self.task["image_aliases"][url]])
+        answers["OS"]["choice"] = "normal"
+        self.assertEqual(self.save(answers, complete=True)["status"], "done")
+        self.assertEqual(self.load()[2]["OS"]["choice"], "normal")
+        with closing(sqlite3.connect(self.path)) as db:
+            rev, raw = db.execute("SELECT revision, answers FROM reviews WHERE task_id=?", (od["id"],)).fetchone()
+        self.assertEqual(rev, 5)
+        self.assertEqual(json.loads(raw)["OS"]["choice"], "negative")
+
+    def test_retired_rvo_never_answers_crvo(self):
+        self.task = self.tasks["patient_256"]
+        self.seed(82, {"OD": {"choice": "positive"}})
+        status, _, answers = self.load()
+        self.assertEqual(status, "new")
+        self.assertIsNone(answers["OD"]["choice"])
+        self.seed(298, {"OD": {"choice": "negative"}, "OS": {"choice": "normal"}})
+        self.assertEqual(self.load()[0], "done")
+        self.assertEqual(self.load()[2]["OD"]["choice"], "negative")
+
+    def test_conflicting_duplicate_image_and_conclusion_require_review(self):
+        self.task = self.tasks["patient_182"]
+        urls = {}
+        for s in self.task["sources"]:
+            for img in s["research_eyes"]["OD"]["images"]:
+                url = img["original_url"]
+                urls.setdefault(self.task["image_aliases"].get(url, url), {})[s["number"]] = url
+        key, shared = next((k, v) for k, v in urls.items() if len(v) == 2)
+        for number, url in shared.items():
+            self.seed(number, {"OD": {"choice": "positive" if number == 8 else "negative",
+                                      "image_quality": {url: number == 8}}, "OS": {"choice": "normal"}})
+        status, _, answers = self.load()
+        self.assertEqual(status, "draft")
+        self.assertIsNone(answers["OD"]["choice"])
+        self.assertNotIn(key, answers["OD"]["image_quality"])
+        self.assertEqual(len(answers["OD"].pop("merge_warnings")), 2)
+        answers["OD"]["choice"] = "negative"
+        answers["OD"]["image_quality"][key] = False
+        self.save(answers)
+        self.assertIn("merge_warnings", self.load()[2]["OD"])
+        self.save(answers, 1, complete=True)
+        self.assertNotIn("merge_warnings", self.load()[2]["OD"])
+        self.assertFalse(self.load()[2]["OD"]["image_quality"][key])
+
+    def test_mixed_historical_normal_tag_does_not_hide_a_positive_target(self):
+        self.seed(151, {"OD": {"choice": "positive", "disease_tags": ["No Abnormality"]}})
+        answer = self.load()[2]["OD"]
+        self.assertIsNone(answer["choice"])
+        self.assertEqual(answer["choices"], {"RVO": "positive"})
+        self.assertEqual(answer["disease_tags"], ["No Abnormality"])

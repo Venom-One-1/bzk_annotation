@@ -2,6 +2,7 @@
 
 const statusNames = {new: '未标注', draft: '标注中', done: '已标注'};
 const eyeNames = {OD: '右眼（OD）', OS: '左眼（OS）'};
+const findings = {positive: '阳性', negative: '阴性'};
 const patientIdOrder = new Intl.Collator('en', {numeric: true});
 const state = {tasks: [], vocabulary: [], active: null, busy: true, filter: 'all'};
 const byId = id => document.getElementById(id);
@@ -48,8 +49,11 @@ function packAnswers(answers) {
     const answer = answers[eye];
     if (!answer) continue;
     const quality = answer.image_quality || {};
+    // Independent clicks can insert diseases in a different order than the server returns.
+    const choices = answer.choices && Object.fromEntries(Object.keys(answer.choices).sort().map(d => [d, answer.choices[d]]));
     normalized[eye] = {
       choice: answer.choice === 'other' ? null : answer.choice,
+      choices,
       disease_tags: (answer.disease_tags || []).filter(name => name.trim()),
       image_quality: Object.fromEntries(Object.keys(quality).sort().map(url => [url, quality[url]]))
     };
@@ -57,12 +61,29 @@ function packAnswers(answers) {
   return JSON.stringify(normalized);
 }
 
-function cacheKey(ctx) {
-  return 'bzk-review-v2:' + encodeURIComponent(annotator.username) + ':' + ctx.task.id;
+function cacheKey(taskId) {
+  return 'bzk-review-v2:' + encodeURIComponent(annotator.username) + ':' + taskId;
+}
+
+// Old source drafts may use different diseases and image identifiers. Never replay them as a merged answer.
+function sourceDraftWarnings(task) {
+  const warnings = [];
+  for (const id of task.source_task_ids ?? []) {
+    try {
+      const pending = JSON.parse(sessionStorage.getItem(cacheKey(id)));
+      if (!pending?.latest) continue;
+      const answers = JSON.parse(pending.latest);
+      const original = {...task, disease: '', diseases: null};
+      warnings.push('本页有待核对的旧草稿 ' + id + '　' + describeDraft({task: original}, answers));
+    } catch {
+      warnings.push('无法读取旧任务 ' + id + ' 的本地草稿，请核对标注。');
+    }
+  }
+  return warnings;
 }
 
 function cacheDraft(ctx) {
-  const key = cacheKey(ctx);
+  const key = cacheKey(ctx.task.id);
   try {
     if (ctx.saved === ctx.version) sessionStorage.removeItem(key);
     else sessionStorage.setItem(key, JSON.stringify({
@@ -79,10 +100,19 @@ function knownWrite(server, revision, sent) {
   return sent.includes(packAnswers(server.answers));
 }
 
+function conclusionText(task, answer) {
+  const wholeEye = {indeterminate: '无法判断', normal: '未见异常', other: '其他'};
+  if (wholeEye[answer.choice]) return wholeEye[answer.choice];
+  if (task.diseases?.length > 1) {
+    return task.diseases.filter(d => answer.choices?.[d])
+      .map(d => d + findings[answer.choices[d]]).join(', ');
+  }
+  return answer.choice ? task.disease + findings[answer.choice] : '';
+}
+
 function describeDraft(ctx, answers) {
-  const labels = {indeterminate: '无法判断', normal: '未见异常', positive: ctx.task.disease + '阳性', negative: ctx.task.disease + '阴性', other: '其他'};
   return Object.entries(answers).map(([eye, a]) => {
-    const values = [labels[a.choice] || '未选阳性或阴性', ...(a.disease_tags || []).map(displayTag),
+    const values = [conclusionText(ctx.task, a) || '未选阳性或阴性', ...(a.disease_tags || []).map(displayTag),
       a.note, a.doctor_note, ...(a.selected_labels || [])];
     for (const slot of ['top', 'bottom']) {
       for (const [index, candidate] of qualityCandidates(slot, ctx.task.eyes[eye][slot]).entries()) {
@@ -157,7 +187,7 @@ function restoreNormalChoice(snapshot, stored) {
   for (const [eye, answer] of Object.entries(answers)) {
     if (stored[eye]?.unresolved_normal_tag) continue;
     const tags = answer.disease_tags.filter(tag => tag.trim());
-    if (answer.choice === null && tags.length && tags.every(isNormalTag)) {
+    if (answer.choice === null && !Object.keys(answer.choices ?? {}).length && tags.length && tags.every(isNormalTag)) {
       answer.choice = 'normal';
       answer.disease_tags = [];
     }
@@ -168,7 +198,7 @@ function restoreNormalChoice(snapshot, stored) {
 async function restoreDraft(ctx) {
   const task = ctx.task;
   try {
-    const pending = JSON.parse(sessionStorage.getItem(cacheKey(ctx)));
+    const pending = JSON.parse(sessionStorage.getItem(cacheKey(task.id)));
     if (!pending) return;
     let answers = JSON.parse(pending.latest);
     const eyes = Object.keys(task.eyes);
@@ -205,6 +235,11 @@ async function restoreDraft(ctx) {
     answers = JSON.parse(pending.latest);
     if (!eyes.every(eye => {
       const a = answers[eye];
+      if (task.diseases?.length > 1) {
+        if (!a.choices || (a.choice !== null && !isExclusiveChoice(a.choice))) return false;
+        if (Object.entries(a.choices).some(([disease, value]) =>
+          a.choice !== null || !task.diseases.includes(disease) || !Object.hasOwn(findings, value))) return false;
+      } else if (a.choices) return false;
       return [null, 'indeterminate', 'normal', 'positive', 'negative'].includes(a.choice) &&
         a.disease_tags.every(value => typeof value === 'string') &&
         Object.values(a.image_quality).every(value => typeof value === 'boolean');
@@ -237,7 +272,11 @@ function canComplete(ctx) {
   return Object.values(ctx.task.answers).every(answer => {
     const tags = answer.disease_tags.filter(name => name.trim());
     if (isExclusiveChoice(answer.choice)) return !tags.length;
-    return !tags.some(isNormalTag) && (answer.choice === 'positive' || answer.choice === 'negative' || tags.length > 0);
+    if (tags.some(isNormalTag)) return false;
+    if (ctx.task.diseases?.length > 1) {
+      return ctx.task.diseases.every(d => Object.hasOwn(findings, answer.choices?.[d]));
+    }
+    return answer.choice === 'positive' || answer.choice === 'negative' || tags.length > 0;
   });
 }
 
@@ -428,6 +467,7 @@ async function finishTask() {
       applyServerReview(ctx, latest);
     }
     ctx.confirmed = packAnswers(ctx.task.answers);
+    ctx.task.review_warnings = [];
     ctx.recovery = '';
     cacheDraft(ctx);
     state.tasks = (await request('/api/tasks')).tasks.sort(compareTaskOrder);
@@ -658,7 +698,6 @@ function buildEye(ctx, eye, readOnly) {
   element.dataset.eye = eye;
   element.querySelector('.eye-title').textContent = eyeNames[eye];
   element.querySelector('.eye-code').textContent = eye;
-  const labels = {indeterminate: '无法判断', normal: '未见异常', positive: ctx.task.disease + '阳性', negative: ctx.task.disease + '阴性'};
   if (readOnly) {
     const reference = cloneTemplate('research-reference-template');
     reference.hidden = !details.label && !details.note;
@@ -667,8 +706,8 @@ function buildEye(ctx, eye, readOnly) {
     reference.querySelector('.reference-note').textContent = details.note || '';
     const summary = cloneTemplate('review-summary-template');
     const tags = answer.disease_tags || [];
-    summary.querySelector('.review-conclusion').textContent = labels[answer.choice] ||
-      (answer.choice === 'other' ? '其他' : tags.some(tag => tag.trim()) ? '仅填写病种' : '未填写');
+    summary.querySelector('.review-conclusion').textContent = conclusionText(ctx.task, answer) ||
+      (tags.some(tag => tag.trim()) ? '仅填写病种' : '未填写');
     const displayTags = (ctx.task.display_tags?.[eye] ?? tags).filter(Boolean);
     if (!displayTags.length) summary.querySelector('.review-disease-tags').textContent = '—';
     for (const [index, value] of displayTags.entries()) {
@@ -691,15 +730,29 @@ function buildEye(ctx, eye, readOnly) {
     }
     element.querySelector('.assessment').replaceWith(reference, summary);
   } else {
-    bindAssessment(ctx, eye, element, answer, labels);
+    bindAssessment(ctx, eye, element, answer);
   }
   element.querySelector('.image-slots').replaceChildren(buildSlot(ctx, eye, 'top', readOnly), buildSlot(ctx, eye, 'bottom', readOnly));
   return element;
 }
 
-function bindAssessment(ctx, eye, element, answer, labels) {
+function bindAssessment(ctx, eye, element, answer) {
   const chips = element.querySelector('.disease-chips');
-  const buttons = element.querySelectorAll('.disease-choices .choice-label');
+  const controls = element.querySelector('.disease-choices');
+  const diseases = ctx.task.diseases ?? [ctx.task.disease];
+  const multiple = diseases.length > 1;
+  for (const disease of diseases) {
+    for (const [value, suffix] of Object.entries(findings)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'choice-label';
+      button.value = value;
+      button.dataset.disease = disease;
+      button.textContent = disease + suffix;
+      controls.append(button);
+    }
+  }
+  const buttons = controls.querySelectorAll('.choice-label');
   const input = element.querySelector('.disease-tag');
   const feedback = element.querySelector('.tag-feedback');
   const title = element.querySelector('.doctor-note-title');
@@ -715,7 +768,9 @@ function bindAssessment(ctx, eye, element, answer, labels) {
   function render() {
     element.classList.toggle('exclusive-choice', isExclusiveChoice(answer.choice));
     for (const button of buttons) {
-      button.setAttribute('aria-pressed', String(button.value === answer.choice));
+      const disease = button.dataset.disease;
+      const selected = multiple && disease ? answer.choices[disease] : answer.choice;
+      button.setAttribute('aria-pressed', String(button.value === selected));
     }
     chips.replaceChildren();
     for (const [index, value] of answer.disease_tags.entries()) {
@@ -774,10 +829,21 @@ function bindAssessment(ctx, eye, element, answer, labels) {
     const mark = document.createElement('span');
     mark.className = 'choice-mark';
     mark.setAttribute('aria-hidden', 'true');
-    button.replaceChildren(mark, labels[button.value]);
+    const face = document.createElement('span');
+    face.className = 'choice-face';
+    face.append(mark, button.textContent);
+    button.replaceChildren(face);
     button.addEventListener('click', () => {
-      answer.choice = answer.choice === button.value ? null : button.value;
+      const disease = button.dataset.disease;
+      if (multiple && disease) {
+        answer.choice = null;
+        if (answer.choices[disease] === button.value) delete answer.choices[disease];
+        else answer.choices[disease] = button.value;
+      } else {
+        answer.choice = answer.choice === button.value ? null : button.value;
+      }
       if (isExclusiveChoice(answer.choice)) {
+        if (multiple) answer.choices = {};
         answer.disease_tags = [];
         input.value = '';
       }
@@ -918,7 +984,7 @@ function displayStatus(value) {
   status.textContent = statusNames[value];
 }
 
-// The three horizontal gaps follow the actual rendered '无法判断' button, including its borders.
+// Horizontal gaps follow the actual rendered '无法判断' button, including its borders.
 const choiceSpacing = new ResizeObserver(entries => {
   for (const entry of entries) {
     entry.target.parentElement.style.columnGap = (entry.borderBoxSize[0].inlineSize / 2) + 'px';
@@ -934,6 +1000,10 @@ function displayTask(ctx, readOnly) {
   finalIdentity.hidden = !readOnly || identity === task.patient_id;
   finalIdentity.textContent = finalIdentity.hidden ? '' : '最终编号 ' + identity;
   byId('target-disease').textContent = task.disease;
+  const warnings = [...(task.review_warnings ?? []), ...sourceDraftWarnings(task)];
+  const warning = byId('review-warnings');
+  warning.hidden = !warnings.length;
+  warning.textContent = warnings.length ? ['请重新核对合并前的记录', ...warnings].join('\n') : '';
   const eyes = byId('eyes');
   choiceSpacing.disconnect();
   eyes.replaceChildren(...Object.keys(task.eyes).map(eye => buildEye(ctx, eye, readOnly)));
@@ -1204,9 +1274,11 @@ async function start() {
     const requestedTask = params.get('task');
     let first = state.tasks[0];
     if (requestedTask) {
-      first = state.tasks.find(task => task.id === requestedTask);
+      first = state.tasks.find(task => task.id === requestedTask) ??
+        state.tasks.find(task => task.source_task_ids?.includes(requestedTask));
     } else if (patient) {
-      first = state.tasks.find(task => task.patient_id === patient);
+      first = state.tasks.find(task => task.patient_id === patient) ??
+        state.tasks.find(task => task.source_patient_ids?.includes(patient));
       if (!first && !data.requested_patient_excluded) {
         first = state.tasks.find(task => task.patient_id === '眼底组/' + patient);
       }

@@ -1,0 +1,177 @@
+"""Project per-annotator source reviews onto the current task and its eligible eyes."""
+
+import json
+import re
+
+
+def has_disease_name(answer):
+    return any(re.search(r"[^\s\ufeff]", tag) for tag in answer.get("disease_tags", ()))
+
+
+def is_no_abnormality(tag):
+    # Older clients stored the vocabulary key or the doctor's literal text.
+    return re.sub(r"[\s_\ufeff]+", " ", tag.casefold()).strip() in {"no abnormality", "未见异常"}
+
+
+def has_only_normal_tags(answer):
+    tags = [tag for tag in answer["disease_tags"] if re.search(r"[^\s\ufeff]", tag)]
+    return (answer["choice"] is None and not answer.get("choices") and bool(tags)
+            and all(is_no_abnormality(tag) for tag in tags))
+
+
+def scoped_review(task, stored_status, stored_answers):
+    """Project stored answers and progress onto the eyes that are still eligible."""
+    answers = {
+        eye: {"choice": None, "note": "", "doctor_note": "", "selected_labels": [],
+              "disease_tags": ["", "", ""], **stored_answers.get(eye, {})}
+        for eye in task["eyes"]
+    }
+    for answer in answers.values():
+        if len(targets(task)) > 1:
+            answer.setdefault("choices", {})
+        if not answer.get("unresolved_normal_tag") and has_only_normal_tags(answer):
+            # A solitary older finding has the same meaning as the explicit button.
+            # Keep mixed findings intact for the doctor to resolve.
+            answer.update(choice="normal", disease_tags=["", "", ""])
+    if stored_answers.keys() - answers.keys() and not any(
+        has_edits(a) or a["note"].strip() or a["doctor_note"].strip() or a["selected_labels"]
+        for a in answers.values()
+    ):
+        return "new", answers
+    return stored_status, answers
+
+
+def targets(task):
+    return task.get("diseases") or [task.get("disease", "")]
+
+
+def eye_complete(task, answer):
+    if answer["choice"] in ("normal", "indeterminate"):
+        return True
+    if len(targets(task)) > 1:
+        return set(answer.get("choices", {})) == set(targets(task))
+    return answer["choice"] in ("positive", "negative") or (answer["choice"] is None and has_disease_name(answer))
+
+
+def has_edits(answer):
+    return (answer["choice"] is not None or answer.get("choices") or has_disease_name(answer)
+            or any(answer.get("image_quality", {}).values()) or answer.get("merge_warnings"))
+
+
+def _combine_eye(task, eye, records):
+    """Combine only this eye's eligible source records, leaving originals in SQLite."""
+    out = {"choice": None, "disease_tags": [], "image_quality": {}, "selected_labels": []}
+    warnings = []
+    decisions = {}
+    ratings = {}
+    exclusive = set()
+    labels = targets(task)
+    for source, answer in records:
+        disease = source["disease"]
+        for url, value in answer.get("image_quality", {}).items():
+            key = task["image_aliases"].get(url, url)
+            ratings.setdefault(key, set()).add(value)
+        # The retired RVO task contributes image quality, never a CRVO decision.
+        if disease not in labels:
+            continue
+        for field in ("disease_tags", "selected_labels"):
+            for tag in answer[field]:
+                if tag.strip() and tag not in out[field]:
+                    out[field].append(tag)
+        for field in ("note", "doctor_note"):
+            if answer[field].strip():
+                out[field] = "\n".join(dict.fromkeys(filter(None, [out.get(field), answer[field]])))
+        choice = answer["choice"]
+        if choice in ("positive", "negative"):
+            decisions.setdefault(disease, set()).add(choice)
+        elif choice in ("normal", "indeterminate"):
+            exclusive.add(choice)
+        elif choice == "other":
+            warnings.append(f"原任务 {source['number']} 有旧版其他结论，请复核")
+        if answer.get("legacy_other"):
+            out["legacy_other"] = answer["legacy_other"]
+        if answer.get("unresolved_normal_tag"):
+            out["unresolved_normal_tag"] = True
+
+    if len(exclusive) > 1 or (exclusive and (decisions or out["disease_tags"])):
+        descriptions = {"normal": "未见异常", "indeterminate": "无法判断",
+                        "positive": "阳性", "negative": "阴性"}
+        history = "、".join(f"任务 {s['number']} {s['disease']} {descriptions[a['choice']]}"
+                           for s, a in records if s["disease"] in labels and a["choice"] in descriptions)
+        warnings.append(f"原任务整眼结论发生冲突（{history}），请重新判断")
+        decisions.clear()
+    elif exclusive:
+        out["choice"] = next(iter(exclusive))
+    for disease, values in decisions.items():
+        if len(values) > 1:
+            warnings.append(f"{disease} 原任务同时存在阳性和阴性，请重新判断")
+        elif len(labels) > 1:
+            out.setdefault("choices", {})[disease] = next(iter(values))
+        else:
+            out["choice"] = next(iter(values))
+
+    for image in task["research_eyes"][eye]["images"]:
+        url = image["original_url"]
+        values = ratings.get(url, set())
+        if len(values) > 1:
+            warnings.append(f"{image['modality']} 第 {image['ordinal']} 张原质量标记冲突，请复核")
+        elif values:
+            out["image_quality"][url] = next(iter(values))
+    if warnings:
+        out["merge_warnings"] = warnings
+    return out
+
+
+def _project_sources(task, rows):
+    # This is a read-only fallback until the doctor saves the consolidated task.
+    # Never rewrite the source rows, even after the new review is complete.
+    by_eye = {eye: [] for eye in task["eyes"]}
+    reviewed = True
+    for source in task["sources"]:
+        status, _, raw = rows.get(source["id"], ("new", 0, {}))
+        status, answers = scoped_review(source, status, raw)
+        if source["disease"] in targets(task) and status != "done":
+            reviewed = False
+        for eye, answer in answers.items():
+            if eye in by_eye:
+                by_eye[eye].append((source, answer))
+    combined = {eye: _combine_eye(task, eye, records) for eye, records in by_eye.items()}
+    if reviewed and all(eye_complete(task, a) and not a.get("merge_warnings")
+                        and not any(map(is_no_abnormality, a["disease_tags"])) for a in combined.values()):
+        status = "done"
+    else:
+        status = "draft" if any(map(has_edits, combined.values())) else "new"
+    return status, 0, combined
+
+
+def _stored(task, rows):
+    if task["id"] in rows:
+        return rows[task["id"]]
+    if any(s["id"] in rows for s in task.get("sources", ())):
+        return _project_sources(task, rows)
+    return "new", 0, {}
+
+
+def _records(db, annotator, ids=None):
+    sql = "SELECT task_id, status, revision, answers FROM reviews WHERE annotator = ?"
+    params = [annotator]
+    if ids:
+        sql += " AND task_id IN (" + ",".join("?" for _ in ids) + ")"
+        params.extend(ids)
+    return {key: (status, revision, json.loads(raw))
+            for key, status, revision, raw in db.execute(sql, params)}
+
+
+def stored_review(db, task, annotator):
+    ids = [task["id"], *(s["id"] for s in task.get("sources", ()))]
+    return _stored(task, _records(db, annotator, ids))
+
+
+def read_scoped_reviews(db, catalog, annotator):
+    rows = _records(db, annotator)
+    result = {}
+    for key, task in catalog.items():
+        status, _, answers = _stored(task, rows)
+        if key in rows or answers:
+            result[key] = scoped_review(task, status, answers)
+    return result

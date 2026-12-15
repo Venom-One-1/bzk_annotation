@@ -60,6 +60,7 @@
             <span id="save-state" class="save-state" role="status" aria-live="polite"></span>
           </div>
         </div>
+        <p id="review-warnings" class="app-error" role="alert" hidden></p>
         <div id="eyes" class="eye-grid"></div>
       </section>
     </main>
@@ -80,8 +81,6 @@
         <div class="disease-choices">
           <button type="button" class="choice-label" value="indeterminate" aria-pressed="false">无法判断</button>
           <button type="button" class="choice-label" value="normal" aria-pressed="false">未见异常</button>
-          <button type="button" class="choice-label" value="positive" aria-pressed="false">阳性</button>
-          <button type="button" class="choice-label" value="negative" aria-pressed="false">阴性</button>
         </div>
         <div class="disease-chips"></div>
         <label class="doctor-note-title"></label>
@@ -120,7 +119,7 @@
     <section class="image-slot">
       <header class="slot-heading">
         <h3 class="slot-title"></h3>
-        <button type="button" class="quality-toggle" aria-pressed="false"><span class="choice-mark" aria-hidden="true"></span>图像质量差</button>
+        <button type="button" class="quality-toggle" aria-pressed="false"><span class="choice-face"><span class="choice-mark" aria-hidden="true"></span>图像质量差</span></button>
         <span class="quality-unrecorded" hidden>质量未记录</span>
         <span class="source-name"></span>
       </header>

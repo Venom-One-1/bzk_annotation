@@ -22,9 +22,14 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from annotator_access import AnnotatorAccess, signing_key
+from patient_catalog import merge_catalog
+from review_answers import (
+    eye_complete, has_edits, has_only_normal_tags, is_no_abnormality, read_scoped_reviews, scoped_review,
+    stored_review, targets,
+)
 from research_results import (
     HISTORICAL_ANNOTATOR, default_sources, display_disease_tags, displayed_candidate_indices, export_results,
-    has_disease_name, has_only_normal_tags, is_no_abnormality, read_scoped_reviews, research_results, scoped_review,
+    research_results,
 )
 
 
@@ -206,9 +211,7 @@ def read_complete_catalog(directory):
             task = catalog[task_id]
             task["eyes"][eye] = {"label": "", "note": "", "recommended_labels": [], **slots}
             task["research_eyes"][eye] = {"label": "", **reference}
-    used = {c["original_url"].rsplit("/", 1)[1] for t in catalog.values() for eye in t["eyes"].values()
-            for name in SLOT_MODALITIES for c in eye[name]["candidates"]}
-    return catalog, {key: files[key] for key in used}, excluded
+    return merge_catalog(catalog, files, excluded, rows, root, prepare_slot)
 
 
 def prepare_slot(row, name, root, files):
@@ -282,12 +285,21 @@ def task_by_id(request):
     return task
 
 
+def task_metadata(task):
+    info = {k: task[k] for k in ("id", "number", "patient_id", "disease", "final_group", "final_patient_id")}
+    info["diseases"] = targets(task)
+    if "sources" in task:
+        info["source_task_ids"] = [s["id"] for s in task["sources"]]
+        info["source_patient_ids"] = [s["patient_id"] for s in task["sources"]]
+    return info
+
+
 def tasks(request):
     state = request.app.state
     with closing(sqlite3.connect(state.db_path)) as db:
         reviews = read_scoped_reviews(db, state.catalog, request.scope["annotator"])
     summaries = [
-        {**{k: task[k] for k in ("id", "number", "patient_id", "disease", "final_group", "final_patient_id")},
+        {**task_metadata(task),
          "status": reviews.get(task["id"], ("new", {}))[0]}
         for task in state.catalog.values()
     ]
@@ -301,14 +313,6 @@ def tasks(request):
     return JSONResponse(payload, headers={"Cache-Control": "no-store"})
 
 
-def stored_review(db, task, annotator):
-    row = db.execute("SELECT status, revision, answers FROM reviews WHERE annotator = ? AND task_id = ?",
-                     (annotator, task["id"])).fetchone()
-    if row is None:
-        return "new", 0, {}
-    return row[0], row[1], json.loads(row[2])
-
-
 def read_review(db, task, annotator):
     stored_status, revision, stored_answers = stored_review(db, task, annotator)
     status, answers = scoped_review(task, stored_status, stored_answers)
@@ -319,7 +323,9 @@ def task_detail(request):
     task = task_by_id(request)
     with closing(sqlite3.connect(request.app.state.db_path)) as db:
         status, revision, answers = read_review(db, task, request.scope["annotator"])
-    view = {key: task[key] for key in ("id", "number", "patient_id", "disease", "final_group", "final_patient_id", "eyes")}
+    view = {**task_metadata(task), "eyes": task["eyes"]}
+    view["review_warnings"] = [f"{eye} {msg}" for eye, a in answers.items()
+                               for msg in a.pop("merge_warnings", [])]
     view["display_tags"] = {
         eye: display_disease_tags(request.app.state.disease_vocabulary, answer["disease_tags"])
         for eye, answer in answers.items()
@@ -340,10 +346,20 @@ def validate_review(body, task):
         if not isinstance(answer, dict) or "choice" not in answer:
             raise HTTPException(422, f"{eye} 的标注格式不正确")
         choice = answer["choice"]
+        multi = len(targets(task)) > 1
+        if multi:
+            choices = answer.get("choices")
+            if ("disease_tags" not in answer or not isinstance(choices, dict)
+                    or choices.keys() - set(targets(task))
+                    or any(v not in ("positive", "negative") for v in choices.values())
+                    or choice not in (None, "normal", "indeterminate") or (choice and choices)):
+                raise HTTPException(422, f"{eye} 请按目标病分别判断，整眼结论与逐病判断互斥")
         legacy_fields = {"choice", "note", "doctor_note", "selected_labels"}
         if "disease_tags" in answer:
             # Clients may echo read-only legacy fields from task_detail.
             allowed_fields = legacy_fields | {"disease_tags", "image_quality", "legacy_other", "unresolved_normal_tag"}
+            if multi:
+                allowed_fields.add("choices")
             if answer.keys() - allowed_fields:
                 raise HTTPException(422, f"{eye} 的标注格式不正确")
             if choice not in (None, "indeterminate", "normal", "positive", "negative"):
@@ -396,6 +412,8 @@ def write_review(path, task, body, annotator):
                 raise HTTPException(409, "标注界面已更新，请刷新后继续")
             if "disease_tags" in incoming:
                 answer = {**previous, "choice": incoming["choice"], "disease_tags": incoming["disease_tags"]}
+                if "choices" in previous:
+                    answer["choices"] = incoming["choices"]
                 if "image_quality" in incoming:
                     # A modern editor echoes old empty slots as [] and unrecorded quality as {}.
                     # Preserve the original payload when only the fellow eye was edited.
@@ -427,16 +445,18 @@ def write_review(path, task, body, annotator):
                 if has_only_normal_tags(answer):
                     # Removing the last conflicting disease isn't a click on the normal button.
                     answer["unresolved_normal_tag"] = True
-            if body["complete"] and (answer["choice"] == "other" or
-                                     (answer["choice"] is None and not has_disease_name(answer))):
+            if body["complete"]:
+                answer.pop("merge_warnings", None)
+            if body["complete"] and not eye_complete(task, answer):
+                if len(targets(task)) > 1:
+                    raise HTTPException(422, f"请为 {eye} 逐一判断所有目标病，或选择无法判断、未见异常")
                 raise HTTPException(422, f"请为 {eye} 选择无法判断、未见异常、阳性或阴性，或确认至少一个其他病种")
             answers[eye] = answer
         if body["complete"]:
             next_status = "done"
         elif answers == old_answers:
             next_status = status
-        elif any(a["choice"] is not None or has_disease_name(a) or any(a.get("image_quality", {}).values())
-                 for a in answers.values()):
+        elif any(map(has_edits, answers.values())):
             next_status = "draft"
         elif any("disease_tags" not in body["answers"][eye] and (a["doctor_note"].strip() or a["selected_labels"])
                  for eye, a in answers.items()):
