@@ -70,7 +70,17 @@ class PatientCatalogTests(unittest.TestCase):
                         old_path = (root / old["path"]).resolve(strict=True)
                         new_path = (self.root / new["path"]).resolve(strict=True)
                         if old_path != new_path:
-                            self.assertTrue(old_path.read_bytes() == new_path.read_bytes())
+                            # The two reviewed CFP pairs are different JPEG encodings.
+                            letter = "R" if eye == "OD" else "L"
+                            name = f"20251030_142527_Non_myd_{letter}_001.jpg"
+                            copy = f"BZK260824/3_UseableData/眼底/patient_290/CFP/patient_290_{name}"
+                            if task["patient_id"] == "patient_027" and old_path == self.root / copy:
+                                self.assertEqual(new["path"],
+                                                 f"BeiZiKe260807/3_UseableData/眼底/patient_027/CFP/patient_027_{name}")
+                                self.assertTrue(new["default"])
+                                self.assertNotIn(key.rsplit("/", 1)[1], self.files)
+                            else:
+                                self.assertTrue(old_path.read_bytes() == new_path.read_bytes())
 
     def test_additional_roster_images_preserve_original_ids_defaults_and_quality(self):
         old, old_files, _ = read_catalog(PROJECT / "data/BZK260824")

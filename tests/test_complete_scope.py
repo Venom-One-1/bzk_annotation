@@ -1,6 +1,7 @@
 """Verify the approved final identities against the CSV, separate from the legacy batch fixture."""
 
 import csv
+import hashlib
 import io
 import json
 import sqlite3
@@ -349,6 +350,54 @@ class CompleteScope(WorkstationBrowser):
                 button.click()
                 expect(button).to_have_attribute("aria-pressed", "false")
                 self.assertEqual(metrics(), initial)
+
+    def test_patient_027_retains_only_confirmed_cfp_per_eye(self):
+        self.visit("patient_027")
+        page = self.page
+        root = Path(json.loads((self.manifest_directory / "roster.json").read_bytes())["image_root"])
+        photos = {side: f"BeiZiKe260807/3_UseableData/眼底/patient_027/CFP/patient_027_20251030_142527_Non_myd_{letter}_001.jpg"
+                  for side, letter in (("OD", "R"), ("OS", "L"))}
+        scans = {side: f"BZK260824/3_UseableData/眼底/patient_290/OCT/20251030_{scan}_12.00mm_辐射扫描/OCT_f0009.png"
+                 for side, scan in (("OD", "143417_右眼"), ("OS", "143548_左眼"))}
+
+        def image_url(path):
+            return "/api/images/" + hashlib.sha256(path.encode()).hexdigest()
+
+        def check_photos():
+            expect(page.locator("#target-disease")).to_have_text("AMD，PM-CNV")
+            for side, photo in photos.items():
+                top = self.slot(side, "top")
+                self.check_image(side, "top")
+                expect(top.locator(".candidate-select")).to_be_hidden()
+                expect(top.locator("option")).to_have_count(1)
+                expect(top.locator(".slot-image")).to_have_attribute("src", image_url(photo) + "/preview")
+
+        check_photos()
+        for side, photo in photos.items():
+            with page.expect_response(self.url + image_url(photo)) as original:
+                self.slot(side, "top").locator(".image-button").click()
+            self.assertTrue(original.value.body() == (root / photo).read_bytes(), photo)
+            page.locator("#viewer-image").evaluate("img => img.decode()")
+            expect(page.locator("#viewer-image")).to_have_attribute("src", image_url(photo))
+            page.keyboard.press("Escape")
+            self.check_image(side, "bottom")
+            bottom = self.slot(side, "bottom")
+            expect(bottom.locator(".slot-image")).to_have_attribute("src", image_url(scans[side]))
+            expect(bottom.locator(".slot-frame")).to_have_text("帧号 9")
+            self.eye(side).get_by_role("button", name="未见异常", exact=True).click()
+        self.slot("OD", "top").locator(".quality-toggle").click()
+        expect(page.locator("#save-state")).to_have_text("草稿已保存")
+        page.reload()
+        check_photos()
+        expect(self.slot("OD", "top").locator(".quality-toggle")).to_have_attribute("aria-pressed", "true")
+        expect(self.slot("OS", "top").locator(".quality-toggle")).to_have_attribute("aria-pressed", "false")
+        page.locator("#complete-task").click()
+        expect(page.locator("#count-completed")).to_have_text("1")
+        main, images = self.download_rows(page.locator("#export-reviewed"))
+        self.assertEqual({r["眼别"]: r["上排默认影像路径"] for r in main}, photos)
+        self.assertCountEqual([(r["眼别"], r["影像路径"], r["图像质量"]) for r in images],
+                              [("OD", photos["OD"], "差"), ("OS", photos["OS"], "过关"),
+                               ("OD", scans["OD"], "过关"), ("OS", scans["OS"], "过关")])
 
     def test_merged_images_can_be_graded_individually(self):
         self.visit("patient_182")

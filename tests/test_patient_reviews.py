@@ -105,6 +105,65 @@ class PatientReviewTests(unittest.TestCase):
         self.assertEqual(rev, 5)
         self.assertEqual(json.loads(raw)["OS"]["choice"], "negative")
 
+    def test_patient_027_grades_survive_cfp_removal_and_subsequent_edits(self):
+        self.task = self.tasks["patient_027"]
+        old = next(t for t in self.task["sources"] if t["disease"] == "AMD")
+        raw = {"OD": multi({"AMD": "positive", "PM-CNV": "negative"}, tags=["ERM"]),
+               "OS": multi(choice="normal")}
+        retained = {}
+        for eye in raw:
+            photos = old["eyes"][eye]["top"]["candidates"]
+            kept = self.task["eyes"][eye]["top"]["candidates"][0]["original_url"]
+            retained[eye] = kept
+            copy, = [img["original_url"] for img in photos if img["original_url"] != kept]
+            scan = self.task["eyes"][eye]["bottom"]["candidates"][0]["original_url"]
+            raw[eye]["image_quality"] = {copy: eye == "OD", scan: True}
+            if eye == "OS":
+                raw[eye]["image_quality"][kept] = False
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("INSERT INTO reviews(annotator,task_id,status,revision,answers) VALUES(?,?,'done',5,?)",
+                       ("甲", self.task["id"], json.dumps(raw)))
+
+        status, revision, answers = self.load()
+        self.assertEqual((status, revision), ("done", 5))
+        for eye, answer in answers.items():
+            scan = self.task["eyes"][eye]["bottom"]["candidates"][0]["original_url"]
+            self.assertEqual(answer["image_quality"], {retained[eye]: eye == "OD", scan: True})
+        self.assertEqual(self.save(answers, 5, complete=True), {"revision": 5, "status": "done"})
+        answers["OD"]["image_quality"][retained["OD"]] = False
+        self.save(answers, 5)
+        self.save(self.load()[2], 6, complete=True)
+        status, _, updated = self.load()
+        self.assertEqual(status, "done")
+        self.assertFalse(updated["OD"]["image_quality"][retained["OD"]])
+        self.assertEqual(updated["OD"]["choices"], raw["OD"]["choices"])
+        self.assertEqual(updated["OD"]["disease_tags"], ["ERM"])
+        with closing(sqlite3.connect(self.path)) as db:
+            saved = json.loads(db.execute("SELECT answers FROM reviews").fetchone()[0])
+        self.assertEqual(saved["OD"]["archived_image_quality"], raw["OD"]["image_quality"])
+        self.assertEqual(saved["OS"], raw["OS"])
+
+    def test_patient_027_conflicting_cfp_grades_require_review(self):
+        self.task = self.tasks["patient_027"]
+        old = next(t for t in self.task["sources"] if t["disease"] == "AMD")
+        photos = old["eyes"]["OD"]["top"]["candidates"]
+        raw = {eye: multi(choice="normal") for eye in ("OD", "OS")}
+        raw["OD"]["image_quality"] = {img["original_url"]: i == 0 for i, img in enumerate(photos)}
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("INSERT INTO reviews(annotator,task_id,status,revision,answers) VALUES(?,?,'done',5,?)",
+                       ("甲", self.task["id"], json.dumps(raw)))
+        status, _, answers = self.load()
+        self.assertEqual(status, "draft")
+        self.assertIn("质量标记冲突", answers["OD"].pop("merge_warnings")[0])
+        self.assertEqual(answers["OD"]["image_quality"], {})
+        kept = self.task["eyes"]["OD"]["top"]["candidates"][0]["original_url"]
+        answers["OD"]["image_quality"][kept] = True
+        self.save(answers, 5, complete=True)
+        status, _, updated = self.load()
+        self.assertEqual(status, "done")
+        self.assertEqual(updated["OD"]["image_quality"], {kept: True})
+        self.assertNotIn("merge_warnings", updated["OD"])
+
     def test_retired_rvo_never_answers_crvo(self):
         self.task = self.tasks["patient_256"]
         self.seed(82, {"OD": {"choice": "positive"}})

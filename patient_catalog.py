@@ -6,6 +6,15 @@ from filecmp import cmp
 from research_results import default_sources, displayed_candidate_indices
 
 
+# Manually verified photographs from the same capture have different JPEG bytes.
+# Match the two exact source paths, never other images from the same patient/date.
+_CONFIRMED_CFP_COPIES = {
+    f"BZK260824/3_UseableData/眼底/patient_290/CFP/patient_290_20251030_142527_Non_myd_{side}_001.jpg":
+    f"BeiZiKe260807/3_UseableData/眼底/patient_027/CFP/patient_027_20251030_142527_Non_myd_{side}_001.jpg"
+    for side in ("R", "L")
+}
+
+
 def _path(candidate, files):
     return files[candidate["original_url"].rsplit("/", 1)[1]][0]
 
@@ -24,11 +33,15 @@ def _merge_slot(name, row, slot, sources, files, aliases, original_paths):
     # The old manifest stores paths relative to its batch; the roster includes the
     # batch prefix. Compare the resolved files, not their URL hashes or basenames.
     paths = {(_path(c, files), c["frame_index"]): i for i, (_, c) in enumerate(kept)}
+    copies = {}
     for raw, candidate in zip(row[name]["candidates"], slot["candidates"]):
         path = _path(candidate, files)
         frame = candidate["frame_index"]
         key = path, frame
         if key in paths:
+            continue
+        if row["patient_id"] == "眼底组/patient_027" and raw["path"] in _CONFIRMED_CFP_COPIES:
+            copies[key] = _CONFIRMED_CFP_COPIES[raw["path"]]
             continue
         # Compare only within this eye and slot. Where a single-task image is
         # already shown, even the modality label can differ between manifests
@@ -45,6 +58,15 @@ def _merge_slot(name, row, slot, sources, files, aliases, original_paths):
         else:
             paths[key] = len(kept)
             kept.append((raw, candidate))
+
+    # The retained image may come after its copy. Reuse its index for both
+    # source defaults and the historical quality URLs below.
+    if copies:
+        indices = {raw["path"]: i for i, (raw, _) in enumerate(kept)}
+        for key, target in copies.items():
+            if target not in indices:
+                raise ValueError(f"本眼缺少指定保留的彩照 {target}")
+            paths[key] = indices[target]
 
     # The first source is the task matching the final patient number. For eyes
     # previously split between tasks, keep each eye's own original default.

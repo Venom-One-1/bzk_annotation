@@ -466,8 +466,18 @@ def write_review(path, task, body, annotator):
         if status != next_status or answers != old_answers:
             revision += 1
             # Preserve the exact raw payload of excluded or untouched historical eyes.
-            stored_answers.update({eye: answer for eye, answer in answers.items()
-                                   if eye not in stored_answers or answer != old_answers[eye]})
+            for eye, answer in answers.items():
+                if eye in stored_answers and answer == old_answers[eye]:
+                    continue
+                # Keep the pre-deduplication grades for audit, even if a doctor
+                # changes the retained photograph's grade later.
+                raw = stored_answers.get(eye, {})
+                original = raw.get("image_quality", {})
+                if "archived_image_quality" in raw:
+                    answer["archived_image_quality"] = raw["archived_image_quality"]
+                elif task.get("image_aliases", {}).keys() & original.keys():
+                    answer["archived_image_quality"] = original
+                stored_answers[eye] = answer
             db.execute("""INSERT INTO reviews(annotator, task_id, revision, status, answers) VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(annotator, task_id) DO UPDATE SET revision=excluded.revision, status=excluded.status,
                     answers=excluded.answers, updated_at=CURRENT_TIMESTAMP""",

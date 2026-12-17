@@ -26,7 +26,16 @@ def scoped_review(task, stored_status, stored_answers):
               "disease_tags": ["", "", ""], **stored_answers.get(eye, {})}
         for eye in task["eyes"]
     }
-    for answer in answers.values():
+    for eye, answer in answers.items():
+        # A consolidated task may already have been graded before a duplicate
+        # was removed. Project those ratings just like the older source reviews.
+        answer.pop("archived_image_quality", None)
+        if task.get("image_aliases", {}).keys() & answer.get("image_quality", {}).keys():
+            warnings = list(answer.get("merge_warnings", []))
+            answer["image_quality"] = _merge_quality(task, eye, [answer], warnings)
+            if warnings:
+                answer["merge_warnings"] = warnings
+                stored_status = "draft"
         if len(targets(task)) > 1:
             answer.setdefault("choices", {})
         if not answer.get("unresolved_normal_tag") and has_only_normal_tags(answer):
@@ -58,19 +67,32 @@ def has_edits(answer):
             or any(answer.get("image_quality", {}).values()) or answer.get("merge_warnings"))
 
 
+def _merge_quality(task, eye, answers, warnings):
+    ratings = {}
+    for answer in answers:
+        for url, value in answer.get("image_quality", {}).items():
+            key = task["image_aliases"].get(url, url)
+            ratings.setdefault(key, set()).add(value)
+    quality = {}
+    for image in task["research_eyes"][eye]["images"]:
+        url = image["original_url"]
+        values = ratings.get(url, set())
+        if len(values) > 1:
+            warnings.append(f"{image['modality']} 第 {image['ordinal']} 张原质量标记冲突，请复核")
+        elif values:
+            quality[url] = next(iter(values))
+    return quality
+
+
 def _combine_eye(task, eye, records):
     """Combine only this eye's eligible source records, leaving originals in SQLite."""
-    out = {"choice": None, "disease_tags": [], "image_quality": {}, "selected_labels": []}
+    out = {"choice": None, "disease_tags": [], "selected_labels": []}
     warnings = []
     decisions = {}
-    ratings = {}
     exclusive = set()
     labels = targets(task)
     for source, answer in records:
         disease = source["disease"]
-        for url, value in answer.get("image_quality", {}).items():
-            key = task["image_aliases"].get(url, url)
-            ratings.setdefault(key, set()).add(value)
         # The retired RVO task contributes image quality, never a CRVO decision.
         if disease not in labels:
             continue
@@ -110,13 +132,7 @@ def _combine_eye(task, eye, records):
         else:
             out["choice"] = next(iter(values))
 
-    for image in task["research_eyes"][eye]["images"]:
-        url = image["original_url"]
-        values = ratings.get(url, set())
-        if len(values) > 1:
-            warnings.append(f"{image['modality']} 第 {image['ordinal']} 张原质量标记冲突，请复核")
-        elif values:
-            out["image_quality"][url] = next(iter(values))
+    out["image_quality"] = _merge_quality(task, eye, (a for _, a in records), warnings)
     if warnings:
         out["merge_warnings"] = warnings
     return out
