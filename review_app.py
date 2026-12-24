@@ -9,6 +9,7 @@ import os
 import re
 import sqlite3
 from contextlib import asynccontextmanager, closing
+from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 
@@ -24,7 +25,7 @@ from starlette.staticfiles import StaticFiles
 from annotator_access import AnnotatorAccess, signing_key
 from patient_catalog import merge_catalog
 from review_answers import (
-    eye_complete, has_edits, has_only_normal_tags, is_no_abnormality, read_scoped_reviews, scoped_review,
+    eye_complete, has_edits, has_only_normal_tags, is_no_abnormality, iter_scoped_reviews, scoped_review,
     stored_review, targets,
 )
 from research_results import (
@@ -297,10 +298,10 @@ def task_metadata(task):
 def tasks(request):
     state = request.app.state
     with closing(sqlite3.connect(state.db_path)) as db:
-        reviews = read_scoped_reviews(db, state.catalog, request.scope["annotator"])
+        reviews = {key: {"status": status, "updated_at": updated_at}
+                   for key, status, _, updated_at in iter_scoped_reviews(db, state.catalog, request.scope["annotator"])}
     summaries = [
-        {**task_metadata(task),
-         "status": reviews.get(task["id"], ("new", {}))[0]}
+        {**task_metadata(task), **reviews.get(task["id"], {"status": "new", "updated_at": None})}
         for task in state.catalog.values()
     ]
     vocabulary = state.disease_vocabulary
@@ -314,15 +315,15 @@ def tasks(request):
 
 
 def read_review(db, task, annotator):
-    stored_status, revision, stored_answers = stored_review(db, task, annotator)
+    stored_status, revision, stored_answers, updated_at = stored_review(db, task, annotator)
     status, answers = scoped_review(task, stored_status, stored_answers)
-    return status, revision, answers
+    return status, revision, answers, updated_at if status != "new" else None
 
 
 def task_detail(request):
     task = task_by_id(request)
     with closing(sqlite3.connect(request.app.state.db_path)) as db:
-        status, revision, answers = read_review(db, task, request.scope["annotator"])
+        status, revision, answers, updated_at = read_review(db, task, request.scope["annotator"])
     view = {**task_metadata(task), "eyes": task["eyes"]}
     view["review_warnings"] = [f"{eye} {msg}" for eye, a in answers.items()
                                for msg in a.pop("merge_warnings", [])]
@@ -330,7 +331,7 @@ def task_detail(request):
         eye: display_disease_tags(request.app.state.disease_vocabulary, answer["disease_tags"])
         for eye, answer in answers.items()
     }
-    return JSONResponse({**view, "status": status, "revision": revision, "answers": answers},
+    return JSONResponse({**view, "status": status, "revision": revision, "answers": answers, "updated_at": updated_at},
                         headers={"Cache-Control": "no-store"})
 
 
@@ -397,7 +398,7 @@ def validate_review(body, task):
 def write_review(path, task, body, annotator):
     with closing(sqlite3.connect(path, timeout=10)) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        stored_status, revision, stored_answers = stored_review(db, task, annotator)
+        stored_status, revision, stored_answers, updated_at = stored_review(db, task, annotator)
         status, old_answers = scoped_review(task, stored_status, stored_answers)
         if revision != body["revision"]:
             raise HTTPException(409, "标注已在其他页面更新，请重新载入任务")
@@ -478,11 +479,13 @@ def write_review(path, task, body, annotator):
                 elif task.get("image_aliases", {}).keys() & original.keys():
                     answer["archived_image_quality"] = original
                 stored_answers[eye] = answer
-            db.execute("""INSERT INTO reviews(annotator, task_id, revision, status, answers) VALUES (?, ?, ?, ?, ?)
+            updated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")
+            db.execute("""INSERT INTO reviews(annotator, task_id, revision, status, answers, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(annotator, task_id) DO UPDATE SET revision=excluded.revision, status=excluded.status,
-                    answers=excluded.answers, updated_at=CURRENT_TIMESTAMP""",
-                (annotator, task["id"], revision, next_status, json.dumps(stored_answers, ensure_ascii=False)))
-        return {"status": next_status, "revision": revision}
+                    answers=excluded.answers, updated_at=excluded.updated_at""",
+                (annotator, task["id"], revision, next_status, json.dumps(stored_answers, ensure_ascii=False), updated_at))
+        return {"status": next_status, "revision": revision, "updated_at": updated_at if next_status != "new" else None}
 
 
 async def save_review(request):

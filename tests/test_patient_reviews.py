@@ -9,6 +9,7 @@ from pathlib import Path
 
 from starlette.exceptions import HTTPException
 
+from review_answers import iter_scoped_reviews
 from review_app import PROJECT, init_db, read_catalog, read_review, validate_review, write_review
 from research_results import eye_conclusion, read_scoped_reviews
 
@@ -30,15 +31,16 @@ class PatientReviewTests(unittest.TestCase):
         init_db(self.path)
         self.task = self.tasks["patient_016"]
 
-    def seed(self, number, answers, status="done", user="甲"):
+    def seed(self, number, answers, status="done", user="甲", at=None):
         old = next(s for s in self.task["sources"] if s["number"] == number)
         with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute("INSERT INTO reviews(annotator,task_id,status,revision,answers) VALUES(?,?,?,5,?)",
-                       (user, old["id"], status, json.dumps(answers)))
+            db.execute("""INSERT INTO reviews(annotator,task_id,status,revision,answers,updated_at)
+                          VALUES(?,?,?,5,?,COALESCE(?,CURRENT_TIMESTAMP))""",
+                       (user, old["id"], status, json.dumps(answers), at))
 
     def load(self, user="甲"):
         with closing(sqlite3.connect(self.path)) as db:
-            status, revision, answers = read_review(db, self.task, user)
+            status, revision, answers, _ = read_review(db, self.task, user)
             state = read_scoped_reviews(db, self.catalog, user)
             if self.task["id"] in state:
                 self.assertEqual(state[self.task["id"]], (status, answers))
@@ -59,12 +61,15 @@ class PatientReviewTests(unittest.TestCase):
             self.assertEqual(error.exception.status_code, 422)
         self.assertEqual(before, self.load())
         answers = {"OD": multi({"星状玻璃体变性": "negative"}, tags=["ERM"]), "OS": multi(choice="indeterminate")}
-        self.assertEqual(self.save(answers), {"revision": 1, "status": "draft"})
+        draft = self.save(answers)
+        self.assertEqual((draft["revision"], draft["status"]), (1, "draft"))
         with self.assertRaises(HTTPException) as error:
             self.save(answers, 1, complete=True)
         self.assertEqual(error.exception.status_code, 422)
         answers["OD"]["choices"]["RVO"] = "positive"
-        self.assertEqual(self.save(answers, 1, complete=True), {"revision": 2, "status": "done"})
+        done = self.save(answers, 1, complete=True)
+        self.assertEqual((done["revision"], done["status"]), (2, "done"))
+        self.assertGreater(done["updated_at"], draft["updated_at"])
         with self.assertRaises(HTTPException) as error:
             self.save(answers, 1)
         self.assertEqual(error.exception.status_code, 409)
@@ -87,6 +92,35 @@ class PatientReviewTests(unittest.TestCase):
         self.assertEqual(answers["OS"]["choices"], {})
         self.assertEqual(self.load("乙")[0], "draft")
         self.assertEqual(self.load("丙")[0], "new")
+
+    def test_merged_time_uses_latest_valid_source_until_patient_is_saved(self):
+        def review_time():
+            with closing(sqlite3.connect(self.path)) as db:
+                records = {key: stamp for key, _, _, stamp in iter_scoped_reviews(db, self.catalog, "甲")}
+                self.assertEqual(records[self.task["id"]], read_review(db, self.task, "甲")[3])
+                return records[self.task["id"]]
+
+        older, latest = "2026-01-01 09:00:00", "2026-01-01 10:00:00"
+        answers = {"OD": {"choice": "negative"}, "OS": {"choice": "normal"}}
+        self.seed(151, answers, at=older)
+        self.seed(152, answers, at=latest, user="乙")
+        self.assertEqual(review_time(), older + ".000000")
+        self.seed(152, answers, at=latest)
+        self.assertEqual(review_time(), latest + ".000000")
+        edited = self.load()[2]
+        edited["OD"]["choices"]["RVO"] = "positive"
+        saved = self.save(edited)
+        self.assertEqual(review_time(), saved["updated_at"])
+
+        self.task = self.tasks["patient_137"]
+        self.seed(6, {"OS": {"choice": "positive"}}, at=latest)  # Only OD is eligible in source 6.
+        self.seed(259, {"OS": {"choice": "normal"}}, at=older)
+        self.assertEqual(review_time(), older + ".000000")
+
+        self.task = self.tasks["patient_256"]
+        self.seed(82, {"OD": {"choice": "negative"}}, at=latest)  # Retired RVO source.
+        self.seed(298, answers, at=older)
+        self.assertEqual(review_time(), older + ".000000")
 
     def test_split_eyes_quality_and_retired_source_are_preserved(self):
         self.task = self.tasks["patient_137"]
@@ -129,7 +163,8 @@ class PatientReviewTests(unittest.TestCase):
         for eye, answer in answers.items():
             scan = self.task["eyes"][eye]["bottom"]["candidates"][0]["original_url"]
             self.assertEqual(answer["image_quality"], {retained[eye]: eye == "OD", scan: True})
-        self.assertEqual(self.save(answers, 5, complete=True), {"revision": 5, "status": "done"})
+        saved = self.save(answers, 5, complete=True)
+        self.assertEqual((saved["revision"], saved["status"]), (5, "done"))
         answers["OD"]["image_quality"][retained["OD"]] = False
         self.save(answers, 5)
         self.save(self.load()[2], 6, complete=True)

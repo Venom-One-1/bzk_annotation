@@ -22,6 +22,15 @@ function matchesStatus(task, filter) {
   return filter === 'all' || task.status === filter;
 }
 
+function filteredTasks(filter) {
+  const rows = state.tasks.filter(task => matchesStatus(task, filter));
+  if (filter === 'draft' || filter === 'done') {
+    // UTC timestamps have fixed precision. Stable sorting keeps full-list order for ties.
+    rows.sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''));
+  }
+  return rows;
+}
+
 function qualityCandidates(slot, info) {
   return slot === 'bottom' ? info.candidates.filter(image => image.modality === 'OCT') : info.candidates;
 }
@@ -39,6 +48,7 @@ async function makeSession(task) {
   const ctx = {task, selected: selectedImages(task), version: 0, saved: 0, timer: null, saving: null, conflict: false, error: '',
     confirmed: packAnswers(task.answers), sent: [], recovery: ''};
   await restoreDraft(ctx);
+  updateSummary(task);
   return ctx;
 }
 
@@ -294,14 +304,20 @@ async function putReview(ctx, complete, answers = JSON.parse(packAnswers(ctx.tas
   applyServerReview(ctx, result);
 }
 
+function updateSummary({id, status, updated_at}) {
+  Object.assign(state.tasks.find(task => task.id === id), {status, updated_at});
+}
+
 function applyServerReview(ctx, result) {
   const changed = result.status !== ctx.task.status;
+  const reordered = state.filter === result.status && result.updated_at !== ctx.task.updated_at;
   ctx.task.status = result.status;
   ctx.task.revision = result.revision;
+  ctx.task.updated_at = result.updated_at;
   ctx.error = '';
-  const taskSummary = state.tasks.find(task => task.id === ctx.task.id);
-  taskSummary.status = result.status;
-  if (changed) renderList();
+  updateSummary(ctx.task);
+  if (changed || reordered) renderList();
+  if (reordered && !state.busy) revealCurrentRow();
 }
 
 function reportWriteError(ctx, error) {
@@ -399,7 +415,6 @@ async function switchTask(id, {filter = state.filter, reveal = true} = {}) {
     if (previous?.task.id !== id) {
       const data = id ? await request(apiPath(id)) : null;
       state.active = data ? await makeSession(data) : null;
-      if (data) state.tasks.find(task => task.id === data.id).status = data.status;
     }
     state.filter = filter;
     renderScreen(reveal);
@@ -414,25 +429,15 @@ async function switchTask(id, {filter = state.filter, reveal = true} = {}) {
 
 function changeFilter(filter) {
   return switchTask(() => {
-    const matches = state.tasks.filter(task => matchesStatus(task, filter));
+    const matches = filteredTasks(filter);
     const previous = matches.find(task => task.id === state.active?.task.id);
     return previous?.id || matches[0]?.id || null;
   }, {filter});
 }
 
-function neighbors() {
-  const active = state.active?.task;
-  if (!active) return {};
-  // A saved draft can leave the active task outside the current filter.
-  const rows = state.tasks.filter(task => matchesStatus(task, state.filter));
-  const previous = rows.filter(task => compareTaskOrder(task, active) < 0).at(-1);
-  const next = rows.find(task => compareTaskOrder(task, active) > 0);
-  return {previous, next};
-}
-
 function navigate(direction) {
-  const target = neighbors()[direction];
-  if (target) switchTask(target.id);
+  const target = state.active?.neighbors?.[direction];
+  if (target) switchTask(target);
 }
 
 function updateLocation() {
@@ -450,7 +455,7 @@ async function finishTask() {
   const ctx = state.active;
   if (state.busy || !ctx || ctx.conflict || !canComplete(ctx)) return;
   // Saving can move the current row out of the filter. Use the next row visible at click time.
-  const nextId = neighbors().next?.id;
+  const nextId = ctx.neighbors?.next;
   setBusy(true);
   try {
     if (!(await saveDraft(ctx))) return;
@@ -473,7 +478,6 @@ async function finishTask() {
     state.tasks = (await request('/api/tasks')).tasks.sort(compareTaskOrder);
     if (nextId) {
       state.active = await makeSession(await request(apiPath(nextId)));
-      state.tasks.find(task => task.id === nextId).status = state.active.task.status;
       updateLocation();
     }
     renderScreen();
@@ -510,7 +514,9 @@ function compareTaskOrder(a, b) {
 function renderList() {
   const totals = {new: 0, draft: 0, done: 0};
   const diseasesByPatient = new Map();
-  for (const task of state.tasks) {
+  const numbers = new Map();
+  for (const [index, task] of state.tasks.entries()) {
+    numbers.set(task.id, index + 1);
     totals[task.status]++;
     const patient = shortPatientId(task.patient_id);
     if (!diseasesByPatient.has(patient)) diseasesByPatient.set(patient, new Set());
@@ -521,8 +527,13 @@ function renderList() {
   byId('count-completed').textContent = totals.done;
   const list = byId('task-list');
   const rows = [];
-  for (const [index, task] of state.tasks.entries()) {
-    if (!matchesStatus(task, state.filter)) continue;
+  const visible = filteredTasks(state.filter);
+  const active = visible.findIndex(task => task.id === state.active?.task.id);
+  // If saving moves the open task out of the filter, retain its last visible neighbors.
+  if (active >= 0) {
+    state.active.neighbors = {previous: visible[active - 1]?.id, next: visible[active + 1]?.id};
+  }
+  for (const task of visible) {
     // Keep the scrolled rows in place while selection and review status change.
     let row = list.children[rows.length];
     if (row?.dataset.task !== task.id) {
@@ -535,7 +546,7 @@ function renderList() {
     const label = diseasesByPatient.get(patient).size > 1 ? patient + ' · ' + task.disease : patient;
     const number = row.querySelector('.row-number');
     const name = row.querySelector('.row-patient');
-    if (number.textContent !== String(index + 1)) number.textContent = index + 1;
+    if (number.textContent !== String(numbers.get(task.id))) number.textContent = numbers.get(task.id);
     if (name.textContent !== label) name.textContent = label;
     const tag = row.querySelector('.row-status');
     if (tag.dataset.state !== filterValues[task.status]) {
@@ -553,7 +564,7 @@ function renderList() {
 
 function renderControls() {
   const ctx = state.active;
-  const {previous, next} = neighbors();
+  const {previous, next} = ctx?.neighbors ?? {};
   filterControl().disabled = state.busy;
   byId('export-reviewed').disabled = state.busy || !state.tasks.length;
   byId('prev-task').disabled = state.busy || !previous;
@@ -1029,7 +1040,10 @@ function renderScreen(reveal = true) {
   }
   displayTask(ctx, false);
   renderControls();
-  if (!reveal) return;
+  if (reveal) revealCurrentRow();
+}
+
+function revealCurrentRow() {
   const list = byId('task-list');
   const current = list.querySelector('[aria-current=true]');
   if (!current) return;

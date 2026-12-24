@@ -1332,14 +1332,14 @@ class ReadingWorkstation(WorkstationBrowser):
                     self.assertEqual(after[key], before[key])
 
     def test_review_opens_next_row_visible_in_filter_when_clicked(self):
-        for task in ("BZK260824:patient_175:DR", "BZK260824:patient_178:AMD"):
+        for task in ("BZK260824:patient_178:AMD", "BZK260824:patient_175:DR"):
             self.seed_review({"id": task}, complete=False)
         self.visit("patient_175")
         self.page.locator("#status-filter").select_option(label="标注中")
         matches = self.page.locator(".task-row .row-patient")
         expect(matches).to_have_text(["patient_175", "patient_178"])
 
-        # A concurrent draft will enter the refreshed list between the two visible rows.
+        # A concurrent draft will move to the top of the refreshed list.
         self.seed_review({"id": "BZK260824:patient_176:BRVO"}, complete=False)
         self.page.locator("#complete-task").click()
         expect(self.page.locator("#patient-id")).to_have_text("patient_178")
@@ -1759,7 +1759,7 @@ class ReadingWorkstation(WorkstationBrowser):
         export = self.page.locator("button#export-reviewed")
         for label, queue_size, patient in [
             ("全部状态", 113, "patient_187"), ("未标注", 110, "patient_175"),
-            ("标注中", 1, "patient_180"), ("已标注", 2, "patient_187"),
+            ("标注中", 1, "patient_180"), ("已标注", 2, "patient_260"),
         ]:
             with self.subTest(queue=label):
                 select.select_option(label=label)

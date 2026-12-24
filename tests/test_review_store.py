@@ -81,7 +81,8 @@ class ReviewStoreTests(unittest.TestCase):
 
     def load(self, annotator="医生甲"):
         with closing(sqlite3.connect(self.database)) as db:
-            return read_review(db, self.task, annotator)
+            status, revision, answers, _ = read_review(db, self.task, annotator)
+            return status, revision, answers
 
     def save(self, answers, revision, complete=False, annotator="医生甲"):
         body = {"answers": answers, "revision": revision, "complete": complete}
@@ -285,7 +286,7 @@ class ReviewStoreTests(unittest.TestCase):
                             (("医生甲", self.task["id"]), ("医生乙", self.task["id"]), ("医生甲", "整例排除"))])
         visible = {"OD": answer()}
         self.assertEqual(self.load(), ("new", 3, visible))
-        self.assertEqual(self.save(visible, 3), {"revision": 3, "status": "new"})
+        self.assertEqual(self.save(visible, 3), {"revision": 3, "status": "new", "updated_at": None})
         self.assert_rejected(snapshot, 3, False, 422)  # Stale tab still submits two eyes.
         self.assert_rejected(visible, 3, True, 422)
         with closing(sqlite3.connect(self.database)) as db:
@@ -340,7 +341,9 @@ class ReviewStoreTests(unittest.TestCase):
 
     def test_database_failure_rolls_back_and_same_revision_can_retry(self):
         draft = {"OD": answer("negative"), "OS": answer()}
-        self.save(draft, 0)
+        first = self.save(draft, 0)
+        self.assertRegex(first["updated_at"], r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}$")
+        self.assertEqual(self.save(draft, 1), first)
         with closing(sqlite3.connect(self.database)) as db:
             db.execute("""CREATE TRIGGER fail_update AFTER UPDATE ON reviews
                           BEGIN SELECT RAISE(FAIL, 'simulated write failure'); END""")
@@ -349,8 +352,11 @@ class ReviewStoreTests(unittest.TestCase):
             self.save(complete, 1, True)
         self.assertEqual(self.load(), ("draft", 1, draft))
         with closing(sqlite3.connect(self.database)) as db:
+            self.assertEqual(db.execute("SELECT updated_at FROM reviews").fetchone()[0], first["updated_at"])
             db.execute("DROP TRIGGER fail_update")
-        self.save(complete, 1, True)
+        saved = self.save(complete, 1, True)
+        self.assertGreater(saved["updated_at"], first["updated_at"])
+        self.assertEqual(self.save(complete, 2, True), saved)
         self.assertEqual(self.load(), ("done", 2, complete))
 
     def test_unnamed_records_are_migrated_exactly_once_even_with_two_workers(self):

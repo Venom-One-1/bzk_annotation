@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import datetime
 
 
 def has_disease_name(answer):
@@ -143,11 +144,15 @@ def _project_sources(task, rows):
     # Never rewrite the source rows, even after the new review is complete.
     by_eye = {eye: [] for eye in task["eyes"]}
     reviewed = True
+    times = []
     for source in task["sources"]:
-        status, _, raw = rows.get(source["id"], ("new", 0, {}))
+        status, _, raw, updated_at = rows.get(source["id"], ("new", 0, {}, None))
         status, answers = scoped_review(source, status, raw)
-        if source["disease"] in targets(task) and status != "done":
-            reviewed = False
+        if source["disease"] in targets(task):
+            if status != "done":
+                reviewed = False
+            if status in ("draft", "done") and updated_at:
+                times.append(updated_at)
         for eye, answer in answers.items():
             if eye in by_eye:
                 by_eye[eye].append((source, answer))
@@ -157,7 +162,7 @@ def _project_sources(task, rows):
         status = "done"
     else:
         status = "draft" if any(map(has_edits, combined.values())) else "new"
-    return status, 0, combined
+    return status, 0, combined, max(times, default=None)
 
 
 def _stored(task, rows):
@@ -165,17 +170,28 @@ def _stored(task, rows):
         return rows[task["id"]]
     if any(s["id"] in rows for s in task.get("sources", ())):
         return _project_sources(task, rows)
-    return "new", 0, {}
+    return "new", 0, {}, None
+
+
+def _review_time(value):
+    # SQLite's historical CURRENT_TIMESTAMP values have seconds precision.
+    # Use a single UTC text format so the browser can compare without losing microseconds.
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value).isoformat(" ", timespec="microseconds")
+    except ValueError:
+        return None
 
 
 def _records(db, annotator, ids=None):
-    sql = "SELECT task_id, status, revision, answers FROM reviews WHERE annotator = ?"
+    sql = "SELECT task_id, status, revision, answers, updated_at FROM reviews WHERE annotator = ?"
     params = [annotator]
     if ids:
         sql += " AND task_id IN (" + ",".join("?" for _ in ids) + ")"
         params.extend(ids)
-    return {key: (status, revision, json.loads(raw))
-            for key, status, revision, raw in db.execute(sql, params)}
+    return {key: (status, revision, json.loads(raw), _review_time(updated_at))
+            for key, status, revision, raw, updated_at in db.execute(sql, params)}
 
 
 def stored_review(db, task, annotator):
@@ -183,11 +199,14 @@ def stored_review(db, task, annotator):
     return _stored(task, _records(db, annotator, ids))
 
 
-def read_scoped_reviews(db, catalog, annotator):
+def iter_scoped_reviews(db, catalog, annotator):
     rows = _records(db, annotator)
-    result = {}
     for key, task in catalog.items():
-        status, _, answers = _stored(task, rows)
+        status, _, answers, updated_at = _stored(task, rows)
         if key in rows or answers:
-            result[key] = scoped_review(task, status, answers)
-    return result
+            status, answers = scoped_review(task, status, answers)
+            yield key, status, answers, updated_at if status != "new" else None
+
+
+def read_scoped_reviews(db, catalog, annotator):
+    return {key: (status, answers) for key, status, answers, _ in iter_scoped_reviews(db, catalog, annotator)}
