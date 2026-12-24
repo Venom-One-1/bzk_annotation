@@ -523,6 +523,12 @@ function compareTaskOrder(a, b) {
   return patientIdOrder.compare(shortPatientId(a.patient_id), shortPatientId(b.patient_id)) || a.number - b.number;
 }
 
+function displayTaskNumber(number) {
+  const value = byId('task-number');
+  value.textContent = number ?? '';
+  value.parentElement.hidden = number == null;
+}
+
 function renderList() {
   const totals = {new: 0, draft: 0, done: 0};
   const diseasesByPatient = new Map();
@@ -539,6 +545,7 @@ function renderList() {
   const rows = [];
   const visible = filteredTasks(state.filter);
   const active = visible.findIndex(task => task.id === state.active?.task.id);
+  displayTaskNumber(active < 0 ? null : active + 1);
   // If saving moves the open task out of the filter, retain its last visible neighbors.
   if (active >= 0) {
     state.active.neighbors = {previous: visible[active - 1]?.id, next: visible[active + 1]?.id};
@@ -1014,7 +1021,6 @@ const choiceSpacing = new ResizeObserver(entries => {
 
 function displayTask(ctx, readOnly) {
   const task = ctx.task;
-  byId('task-number').textContent = task.number;
   byId('patient-id').textContent = readOnly ? task.patient_id : shortPatientId(task.patient_id);
   const identity = task.final_group + '/' + task.final_patient_id;
   const finalIdentity = byId('final-identity');
@@ -1255,6 +1261,7 @@ async function showResearchTask(params) {
     const id = params.get('task');
     if (!id) throw new Error('缺少任务编号');
     const task = await request(apiPath(id));
+    displayTaskNumber(task.number);
     displayTask({task, selected: selectedImages(task)}, true);
     displayStatus(task.status);
     byId('task-detail').hidden = false;
