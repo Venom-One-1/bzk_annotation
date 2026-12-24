@@ -514,9 +514,7 @@ function compareTaskOrder(a, b) {
 function renderList() {
   const totals = {new: 0, draft: 0, done: 0};
   const diseasesByPatient = new Map();
-  const numbers = new Map();
-  for (const [index, task] of state.tasks.entries()) {
-    numbers.set(task.id, index + 1);
+  for (const task of state.tasks) {
     totals[task.status]++;
     const patient = shortPatientId(task.patient_id);
     if (!diseasesByPatient.has(patient)) diseasesByPatient.set(patient, new Set());
@@ -533,9 +531,9 @@ function renderList() {
   if (active >= 0) {
     state.active.neighbors = {previous: visible[active - 1]?.id, next: visible[active + 1]?.id};
   }
-  for (const task of visible) {
+  for (const [index, task] of visible.entries()) {
     // Keep the scrolled rows in place while selection and review status change.
-    let row = list.children[rows.length];
+    let row = list.children[index];
     if (row?.dataset.task !== task.id) {
       row = cloneTemplate('task-row-template');
       row.dataset.task = task.id;
@@ -546,7 +544,7 @@ function renderList() {
     const label = diseasesByPatient.get(patient).size > 1 ? patient + ' · ' + task.disease : patient;
     const number = row.querySelector('.row-number');
     const name = row.querySelector('.row-patient');
-    if (number.textContent !== String(numbers.get(task.id))) number.textContent = numbers.get(task.id);
+    if (number.textContent !== String(index + 1)) number.textContent = index + 1;
     if (name.textContent !== label) name.textContent = label;
     const tag = row.querySelector('.row-status');
     if (tag.dataset.state !== filterValues[task.status]) {

@@ -19,6 +19,11 @@ class CompleteScope(WorkstationBrowser):
     manifest_directory = ROOT / "data/complete"
     first_patient = "patient_001"
 
+    def expect_queue(self, patients, page=None):
+        rows = (page or self.page).locator(".task-row")
+        expect(rows.locator(".row-patient")).to_have_text(patients)
+        expect(rows.locator(".row-number")).to_have_text([str(i) for i in range(1, len(patients) + 1)])
+
     def download_rows(self, button):
         with self.page.expect_download() as event:
             button.click()
@@ -101,7 +106,6 @@ class CompleteScope(WorkstationBrowser):
         self.assertEqual(patients[-1], "patient_311")
         self.assertEqual(rows.evaluate_all("rows => rows.map(row => row.dataset.task)"),
                          [task["id"] for task in ordered])
-        positions = {task["number"]: str(position) for position, task in enumerate(ordered, start=1)}
 
         current = self.page.locator("#task-number")
         self.page.get_by_text("patient_256", exact=True).click()
@@ -121,22 +125,43 @@ class CompleteScope(WorkstationBrowser):
         expect(current).to_have_text("298")
 
         self.page.locator("#status-filter").select_option(label="标注中")
-        expect(numbers).to_have_text([positions[83], positions[298]])
+        self.expect_queue(["patient_257", "patient_256"])
         self.page.locator("#prev-task").click()
         expect(current).to_have_text("83")
         self.page.locator("#complete-task").click()
         expect(current).to_have_text("298")
-        expect(numbers).to_have_text([positions[298]])
+        self.expect_queue(["patient_256"])
         self.page.locator("#status-filter").select_option(label="未标注")
-        expect(numbers).to_have_text([n for n in expected_numbers if n not in (positions[83], positions[298])])
+        self.expect_queue([p for p in patients if p not in ("patient_256", "patient_257")])
         self.page.locator("#status-filter").select_option(label="全部状态")
-        expect(numbers).to_have_text(expected_numbers)
+        self.expect_queue(patients)
+
+    def test_unannotated_rows_close_gaps_after_middle_and_first_draft(self):
+        page = self.page
+        patients = page.locator(".task-row .row-patient").all_text_contents()
+        self.assertEqual(len(patients), 256)
+        self.assertEqual(patients[:3], ["patient_001", "patient_003", "patient_004"])
+        select = page.locator("#status-filter")
+        select.select_option(label="未标注")
+        self.expect_queue(patients)
+        for patient in ("patient_003", "patient_001"):
+            page.locator(".task-row").get_by_text(patient, exact=True).click()
+            expect(page.locator("#patient-id")).to_have_text(patient)
+            self.eye("OD").get_by_role("button", name="未见异常", exact=True).click()
+            expect(page.locator("#save-state")).to_have_text("草稿已保存")
+            patients.remove(patient)
+            self.expect_queue(patients)
+            expect(page.locator("#count-unannotated")).to_have_text(str(len(patients)))
+        page.reload()
+        expect(page.locator("#patient-id")).to_have_text("patient_001")
+        select.select_option(label="未标注")
+        self.expect_queue(patients)
+        expect(page.locator("#patient-id")).to_have_text("patient_004")
 
     def test_recent_drafts_and_reviews_follow_successful_saves(self):
         page = self.page
         select = page.locator("#status-filter")
         rows = page.locator(".task-row")
-        names = rows.locator(".row-patient")
         current = page.locator("#patient-id")
         saved = page.locator("#save-state")
         complete = page.locator("#complete-task")
@@ -152,8 +177,7 @@ class CompleteScope(WorkstationBrowser):
         for patient in reversed(newest_first):
             save_normal(patient)
         select.select_option(label="标注中")
-        expect(names).to_have_text(newest_first)
-        expect(rows.locator(".row-number")).to_have_text(["2", "3", "1"])
+        self.expect_queue(newest_first)
         rows.last.click()
         expect(current).to_have_text("patient_001")
 
@@ -161,19 +185,18 @@ class CompleteScope(WorkstationBrowser):
         page.route(endpoint, lambda route: route.fulfill(status=503, body=""))
         self.eye("OD").get_by_role("button", name="无法判断").click()
         expect(saved).to_contain_text("保存失败")
-        expect(names).to_have_text(newest_first)
+        self.expect_queue(newest_first)
         page.unroute(endpoint)
         page.get_by_role("button", name="重试保存").click()
         expect(saved).to_have_text("草稿已保存")
         updated = ["patient_001", "patient_003", "patient_004"]
-        expect(names).to_have_text(updated)
-        expect(rows.locator(".row-number")).to_have_text(["1", "2", "3"])
+        self.expect_queue(updated)
         page.locator("#next-task").click()
         expect(current).to_have_text("patient_003")
         page.reload()
         expect(current).to_have_text("patient_003")
         select.select_option(label="标注中")
-        expect(names).to_have_text(updated)
+        self.expect_queue(updated)
         page.locator("#prev-task").click()
         expect(current).to_have_text("patient_001")
 
@@ -182,7 +205,7 @@ class CompleteScope(WorkstationBrowser):
         rows.last.click()
         expect(current).to_have_text("patient_004")
         complete.click()
-        expect(names).to_have_text(["patient_003"])
+        self.expect_queue(["patient_003"])
         expect(current).to_have_text("patient_004")
         rows.first.click()
         expect(current).to_have_text("patient_003")
@@ -191,28 +214,36 @@ class CompleteScope(WorkstationBrowser):
         select.select_option(label="全部状态")
         save_normal("patient_005")
         select.select_option(label="已标注")
-        expect(names).to_have_text(newest_first)
+        self.expect_queue(newest_first)
         expect(current).to_have_text("patient_003")
-        for patient in newest_first[1:]:
-            page.locator("#next-task").click()
-            expect(current).to_have_text(patient)
-        expect(names).to_have_text(newest_first)
-        self.eye("OD").get_by_role("button", name="未见异常").click()
+        page.locator("#next-task").click()
+        expect(current).to_have_text("patient_004")
+        self.expect_queue(newest_first)
+        self.eye("OD").get_by_role("button", name="无法判断").click()
         expect(saved).to_have_text("草稿已保存")
-        expect(names).to_have_text(newest_first[:2])
+        self.expect_queue(["patient_003", "patient_001"])
         select.select_option(label="标注中")
-        expect(names).to_have_text(["patient_001", "patient_005"])
+        self.expect_queue(["patient_004", "patient_005"])
         complete.click()
         expect(current).to_have_text("patient_005")
         select.select_option(label="已标注")
-        expect(names).to_have_text(updated)
+        reviewed = ["patient_004", "patient_003", "patient_001"]
+        self.expect_queue(reviewed)
         page.reload()
-        expect(current).to_have_text("patient_001")
+        expect(current).to_have_text("patient_004")
         select.select_option(label="已标注")
-        expect(names).to_have_text(updated)
+        self.expect_queue(reviewed)
+        results = self.download_rows(page.locator("#export-reviewed"))
+        for sheet in results:
+            self.assertEqual({row["任务序号"] for row in sheet if row["本批患者编号"] == "patient_004"}, {3})
+        self.open_named_page("/research?status=done")
+        expect(page.locator("#result-count")).to_contain_text("3 条任务")
+        self.assertEqual(self.download_rows(page.locator("#export-results")), results)
 
     def test_time_order_is_personal_with_ties_and_missing_timestamps(self):
-        tasks = list(self.task_list_fields())[:8]
+        fields = self.task_list_fields()
+        patients = [patient for _, patient in fields.values()]
+        tasks = list(fields)[:8]
         answers = json.dumps({side: {"choice": "normal"} for side in ("OD", "OS")})
         # Each user has four drafts and four completed reviews of the same patients.
         older, newer = "2026-01-01 09:00:00", "2026-01-01 10:00:00"
@@ -229,14 +260,16 @@ class CompleteScope(WorkstationBrowser):
         self.enter_username(second, "医生乙")
         for page, order in ((self.page, [3, 4, 2, 1]), (second, [2, 1, 4, 3])):
             expect(page.locator("#patient-id")).to_have_text(self.first_patient)
+            page.locator("#status-filter").select_option(label="未标注")
+            self.expect_queue(patients[8:], page)
             for offset, label in ((0, "标注中"), (4, "已标注")):
                 page.locator("#status-filter").select_option(label=label)
-                expect(page.locator(".row-number")).to_have_text([str(n + offset) for n in order])
+                self.expect_queue([patients[n + offset - 1] for n in order], page)
         self.page.locator("#status-filter").select_option(label="标注中")
         self.page.locator(".task-row").get_by_text("patient_005", exact=True).click()
         expect(self.page.locator("#patient-id")).to_have_text("patient_005")
         self.slot("OD", "top").locator(".candidate-select").select_option(index=1)
-        expect(self.page.locator(".row-number")).to_have_text(["3", "4", "2", "1"])
+        self.expect_queue(["patient_004", "patient_005", "patient_003", "patient_001"])
 
     def test_patient_177_switch_normal_and_indeterminate_per_eye(self):
         self.page.locator(".task-row").get_by_text("patient_177", exact=True).click()
@@ -561,7 +594,7 @@ class CompleteScope(WorkstationBrowser):
             expect(self.page.locator("#count-completed")).to_have_text(str(count))
 
         self.page.locator("#status-filter").select_option(label="已标注")
-        expect(self.page.locator(".row-patient")).to_have_text(labels[::-1])
+        self.expect_queue(labels[::-1])
         reviewed = self.download_rows(self.page.locator("#export-reviewed"))
         for rows in reviewed:
             fields = [(r["任务序号"], r["本批患者编号"]) for r in rows]
