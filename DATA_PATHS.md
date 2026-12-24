@@ -64,6 +64,17 @@
 | 界面保留的左眼 CFP | `BeiZiKe260807/3_UseableData/眼底/patient_027/CFP/patient_027_20251030_142527_Non_myd_L_001.jpg` |
 | 已隐藏的重复 CFP 所在目录 | `BZK260824/3_UseableData/眼底/patient_290/CFP/` |
 
+### 右眼 OCT 人工复核路径
+
+以下为第二批原图的绝对路径。[代表帧调整方案（待审阅）](./README.md#patient_231-右眼-oct-代表帧待审阅)仅涉及 `patient_231` 右眼。
+
+| 患者与眼别 | 用途 | 原图路径 |
+|---|---|---|
+| `patient_231` OD | 拟采用第 7 帧 | `/data4/lhy/dataset/BeiZiKeData/BZK260824/3_UseableData/眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描/OCT_f0007.png` |
+| `patient_231` OD | 当前第 9 帧，供复核对照 | `/data4/lhy/dataset/BeiZiKeData/BZK260824/3_UseableData/眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描/OCT_f0009.png` |
+| `patient_258` OD | 保留第 9 帧 | `/data4/lhy/dataset/BeiZiKeData/BZK260824/3_UseableData/眼底/patient_258/OCT/20260526_101541_右眼_12.00mm_辐射扫描/OCT_f0009.png` |
+| `patient_259` OD | 保留第 9 帧 | `/data4/lhy/dataset/BeiZiKeData/BZK260824/3_UseableData/眼底/patient_259/OCT/20260602_103643_右眼_12.00mm_辐射扫描/OCT_f0009.png` |
+
 ## 脚本、服务与界面参考
 
 | 用途 | 路径或入口 |
