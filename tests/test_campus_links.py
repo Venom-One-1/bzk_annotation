@@ -94,11 +94,15 @@ class CampusLinks(unittest.TestCase):
         self.assertEqual(receipt["expires"], link_expiry(receipt["issued_at"]))
         return token
 
-    def request(self, path, fields=None, cookie=None, origin=ORIGIN, *, json_body=None, authorization=None,
+    def request(self, path, fields=None, cookie=None, origin=None, *, json_body=None, authorization=None,
                 expected_account=None, scheme="https"):
         method = "GET" if fields is None else "POST"
         body = urlencode(fields or {}).encode()
-        headers = [(b"host", AUTHORITY.encode())]
+        authority = self.app.authority
+        host, port = authority.rsplit(":", 1)
+        if origin is None:
+            origin = "https://" + authority
+        headers = [(b"host", authority.encode())]
         if fields is not None:
             headers.extend([(b"origin", origin.encode()), (b"content-type", b"application/x-www-form-urlencoded")])
         if json_body is not None:
@@ -112,7 +116,7 @@ class CampusLinks(unittest.TestCase):
         if cookie:
             headers.append((b"cookie", cookie.encode()))
         scope = {"type": "http", "scheme": scheme, "method": method, "path": path, "query_string": b"",
-                 "headers": headers, "client": ("127.0.0.1", 12345), "server": ("reader.example.test", 10089),
+                 "headers": headers, "client": ("127.0.0.1", 12345), "server": (host, int(port)),
                  "http_version": "1.1", "asgi": {"version": "3.0"}}
         messages = []
 
@@ -178,6 +182,39 @@ class CampusLinks(unittest.TestCase):
             self.assertEqual(self.request("/api/annotator", json_body={"username": "医生甲"})[0], 410)
             self.assertEqual(self.request("/api/tasks", authorization=first)[0], 410)
             self.assertEqual(self.request(paths[-1], cookie=cookie)[0], 410)
+
+    def test_shared_readers_on_two_ports_keep_both_image_cookies(self):
+        from annotator_access import AnnotatorAccess, signing_key
+
+        async def view(request):
+            return PlainTextResponse("ok")
+
+        image = "/api/images/example"
+        initialized = []
+        cookies = SimpleCookie()
+        apps = []
+        for port in (10089, 10091):
+            reader = Starlette(routes=[Route(image, view)], middleware=[Middleware(AnnotatorAccess)])
+            reader.state.annotator_key = signing_key(self.directory / f"{port}.sqlite3")
+            if port == 10091:
+                reader.state.image_cookie = "bzk_image_access_initial"
+                reader.state.initialize_reviews = initialized.append
+            self.app = self.gateway(reader, self.accounts, f"reader.example.test:{port}",
+                                    shared_until=int(time.time()) + 3600)
+            apps.append(self.app)
+            if port == 10091:
+                self.assertEqual(self.request("/api/annotator", json_body={"username": " "})[0], 422)
+                self.assertEqual(self.request("/api/annotator", json_body={"username": "乙"}, origin=ORIGIN)[0], 403)
+            status, headers, _ = self.request("/api/annotator", json_body={"username": " 医生甲 "})
+            self.assertEqual(status, 200)
+            cookies.load(headers["set-cookie"])
+        self.assertEqual(initialized, ["医生甲"])
+        self.assertEqual(set(cookies), {"bzk_image_access", "bzk_image_access_initial"})
+        shared = "; ".join(f"{key}={c.value}" for key, c in cookies.items())
+        for app, other in zip(apps, ("bzk_image_access_initial", "bzk_image_access")):
+            self.app = app
+            self.assertEqual(self.request(image, cookie=shared)[0], 200)
+            self.assertEqual(self.request(image, cookie=other + "=" + cookies[other].value)[0], 401)
 
     def test_legacy_account_binds_reader_pages_and_requests(self):
         from annotator_access import issue_token, signing_key

@@ -1,0 +1,21 @@
+[Unit]
+Description=Campus HTTPS physician reader with prefilled drafts
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Projects/bzk_annotation
+Environment=BZK_CAMPUS_ENTRY=shared
+Environment=BZK_CAMPUS_SHARED_ISSUED_AT=2026-12-08T19:09:58+08:00
+Environment=BZK_CAMPUS_AUTHORITY=10.77.110.126:10091
+Environment=BZK_REVIEW_DB=%h/Projects/bzk_annotation/.local/initial-reviews.sqlite3
+Environment=BZK_INITIAL_REVIEWS=%h/.config/bzk-reader/initial/xirong-20261225.sqlite3
+Environment=BZK_INITIAL_REVIEWS_SHA256=c39f3e11d759c2cd0420a78803f737e57e94977c1cc278a3603fc86af0e8a62d
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/data4/lhy/dataset/BeiZiKeData/BZK260824/4_ManualLabel/FrameWorkCode/.venv/bin/python -m uvicorn campus_app:app --host 10.77.110.126 --port 10091 --workers 1 --no-proxy-headers --no-access-log --ssl-keyfile %h/.config/bzk-reader/tls/server.key --ssl-certfile %h/.config/bzk-reader/tls/server.pem
+Restart=on-failure
+RestartSec=8s
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

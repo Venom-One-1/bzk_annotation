@@ -44,7 +44,10 @@
 | 第二批基线任务清单 | [`./data/BZK260824/tasks.json`](./data/BZK260824/tasks.json) |
 | 第二批基线逐眼影像清单 | [`./data/BZK260824/eye_images.json`](./data/BZK260824/eye_images.json) |
 | 英文病种推荐词表 | [`./docs/concepts.linyan59.en.txt`](./docs/concepts.linyan59.en.txt) |
-| 医生草稿和已审核结果（默认数据库） | `./.local/reviews.sqlite3` |
+| 原入口 10089 的个人草稿和已审核结果（默认数据库） | `./.local/reviews.sqlite3` |
+| 新入口 10091 的个人草稿和已审核结果 | `./.local/initial-reviews.sqlite3` |
+| 新入口使用的 xirong 图像质量复核版（只读副本） | `~/.config/bzk-reader/initial/xirong-20261225.sqlite3` |
+| 复核版原始备份 | `./.local/backups/xirong-20261225-000311-quality-confirmed/` |
 | 前两批逐眼核查报告 | [`./docs/annotation_scope_exam.html`](./docs/annotation_scope_exam.html) |
 | 双标签患者清单 | [`./docs/patients_with_two_labels.html`](./docs/patients_with_two_labels.html) |
 | 第二批扩围前标注范围 | [`./docs/BZK260824-annotation-scope.md`](./docs/BZK260824-annotation-scope.md) |
@@ -83,8 +86,9 @@
 | 验收测试 | [`./tests/test_reader.py`](./tests/test_reader.py)、[`./tests/test_review_store.py`](./tests/test_review_store.py) |
 | 服务依赖 | [`./requirements-reader.txt`](./requirements-reader.txt) |
 | 服务器 Python | `/data4/lhy/dataset/BeiZiKeData/BZK260824/4_ManualLabel/FrameWorkCode/.venv/bin/python` |
-| 校园网服务与配置目录 | [`./deploy/bzk-reader-campus.service`](./deploy/bzk-reader-campus.service)、`~/.config/bzk-reader/` |
+| 校园网服务与配置目录 | [`./deploy/bzk-reader-campus.service`](./deploy/bzk-reader-campus.service)、[`./deploy/bzk-reader-initial.service`](./deploy/bzk-reader-initial.service)、`~/.config/bzk-reader/` |
 | 公开证书与签发脚本 | [`./docs/BZK-reader-126.cer`](./docs/BZK-reader-126.cer)、[`./scripts/campus_tls.py`](./scripts/campus_tls.py) |
-| 网页入口 | [校园网标注页](https://10.77.110.126:10089/) · [标注结果页](https://10.77.110.126:10089/research) · [本机开发页](http://127.0.0.1:8765/) |
+| 预填草稿入口 | [校园网标注页](https://10.77.110.126:10091/) · [标注结果页](https://10.77.110.126:10091/research) |
+| 原入口及本机开发 | [校园网标注页](https://10.77.110.126:10089/) · [标注结果页](https://10.77.110.126:10089/research) · [本机开发页](http://127.0.0.1:8765/) |
 | 界面参考图 | [双眼阅片效果图](./imgs/annotation_interface.png) · [列表与导航](./imgs/example_interface_1.jpg) · [状态筛选](./imgs/example_interface_2.jpg) |
 | 历史截图 | [图像质量与选图](./imgs/interface_1.png) · [患者编号](./imgs/interface_2.png) · [任务排序](./imgs/interface_3.png) |

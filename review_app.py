@@ -10,7 +10,7 @@ import re
 import sqlite3
 from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 
 from PIL import Image
@@ -22,7 +22,7 @@ from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Respon
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from annotator_access import AnnotatorAccess, signing_key
+from annotator_access import IMAGE_COOKIE, AnnotatorAccess, signing_key
 from patient_catalog import merge_catalog
 from review_answers import (
     eye_complete, has_edits, has_only_normal_tags, is_no_abnormality, iter_scoped_reviews, scoped_review,
@@ -544,15 +544,69 @@ async def error_json(request, exc):
     return JSONResponse({"error": exc.detail}, status_code=exc.status_code, headers=exc.headers)
 
 
+def load_initial_drafts(source, catalog, expected_sha256=None):
+    """Project the immutable, quality-confirmed backup onto the active patient tasks."""
+    if expected_sha256 and hashlib.sha256(source.read_bytes()).hexdigest() != expected_sha256:
+        raise ValueError("初始标注备份与指定的复核版不符")
+    drafts = []
+    uri = source.resolve(strict=True).as_uri() + "?mode=ro&immutable=1"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        for key, status, answers, _ in iter_scoped_reviews(db, catalog, "xirong"):
+            task = catalog[key]
+            if status != "done":
+                raise ValueError(f"初始标注尚未审核完成 {key}")
+            validate_review({"answers": answers, "revision": 0, "complete": True}, task)
+            for eye, answer in answers.items():
+                if not eye_complete(task, answer) or any(map(is_no_abnormality, answer["disease_tags"])):
+                    raise ValueError(f"初始标注不满足逐眼审核条件 {key} {eye}")
+                images = {im["original_url"] for im in task["research_eyes"][eye]["images"]}
+                if images != set(answer.get("image_quality", {})):
+                    raise ValueError(f"初始标注的逐图质量不完整 {key} {eye}")
+            drafts.append((key, json.dumps(answers, ensure_ascii=False)))
+    if not drafts or len(drafts) != len(catalog):
+        raise ValueError("初始标注未覆盖当前任务清单")
+    return drafts
+
+
+def initialize_reviews(path, drafts, annotator):
+    # Check and insert under one lock, even for concurrent first visits. A cleared
+    # review remains a row with status 'new' and must never be filled in again.
+    with closing(sqlite3.connect(path, timeout=10)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM reviews WHERE annotator=? LIMIT 1", (annotator,)).fetchone():
+            return
+        # An empty time projects to None until this annotator actually edits or confirms.
+        db.executemany("""INSERT INTO reviews (annotator, task_id, revision, status, answers, updated_at)
+                          VALUES (?, ?, 0, 'draft', ?, '')""",
+                       ((annotator, key, answers) for key, answers in drafts))
+
+
+def configure_reviews(state):
+    default = PROJECT / ".local" / "reviews.sqlite3"
+    path = Path(os.environ.get("BZK_REVIEW_DB", default)).resolve()
+    source = os.environ.get("BZK_INITIAL_REVIEWS")
+    state.initialize_reviews = None
+    state.image_cookie = IMAGE_COOKIE
+    if source is not None:
+        source = Path(source).resolve(strict=True)
+        if (path == default.resolve() or path == source or
+                (path.exists() and (path.samefile(source) or (default.exists() and path.samefile(default))))):
+            raise ValueError("预填入口须用 BZK_REVIEW_DB 指定独立数据库")
+        drafts = load_initial_drafts(source, state.catalog, os.environ.get("BZK_INITIAL_REVIEWS_SHA256"))
+        state.initialize_reviews = partial(initialize_reviews, path, drafts)
+        state.image_cookie = "bzk_image_access_initial"
+    state.db_path = path
+    init_db(path)
+    state.annotator_key = signing_key(path)
+
+
 def create_app():
     @asynccontextmanager
     async def lifespan(app):
         directory = Path(os.environ.get("BZK_MANIFEST_DIR", PROJECT / "data" / "complete"))
         app.state.catalog, app.state.files, app.state.excluded_tasks = read_catalog(directory)
         app.state.disease_vocabulary = read_disease_vocabulary(PROJECT / "docs" / "concepts.linyan59.en.txt")
-        app.state.db_path = Path(os.environ.get("BZK_REVIEW_DB", PROJECT / ".local" / "reviews.sqlite3"))
-        init_db(app.state.db_path)
-        app.state.annotator_key = signing_key(app.state.db_path)
+        configure_reviews(app.state)
         yield
 
     return Starlette(routes=[

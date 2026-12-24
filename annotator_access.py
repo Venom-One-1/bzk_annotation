@@ -10,6 +10,7 @@ import time
 import unicodedata
 from contextlib import closing
 
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect, Request
 from starlette.responses import JSONResponse
@@ -53,6 +54,11 @@ def token_value(key, purpose, token):
         return None
 
 
+def image_cookie(request):
+    # Browsers share cookies across ports on one host, but each reader has its own signing key.
+    return getattr(request.app.state, "image_cookie", IMAGE_COOKIE)
+
+
 async def enter(request, key):
     if request.method != "POST":
         return JSONResponse({"error": "请提交标注用户名。"}, 405, headers={"Allow": "POST"})
@@ -78,9 +84,14 @@ async def enter(request, key):
     campus_doctor = request.scope.get("campus_doctor")
     if campus_doctor is not None and name != campus_doctor:
         return JSONResponse({"error": "请选择当前校园网账号。"}, 403)
+    if (initialize := getattr(request.app.state, "initialize_reviews", None)) is not None:
+        try:
+            await run_in_threadpool(initialize, name)
+        except sqlite3.Error:
+            return JSONResponse({"error": "暂时无法加载个人草稿，请重试。"}, 503)
     response = JSONResponse({"username": name, "token": issue_token(key, "review", name)})
     # <img> cannot set Authorization. Its cookie grants shared images only, never review data.
-    response.set_cookie(IMAGE_COOKIE, issue_token(key, "image", "images"), max_age=SESSION_SECONDS,
+    response.set_cookie(image_cookie(request), issue_token(key, "image", "images"), max_age=SESSION_SECONDS,
                         path="/api/images/", httponly=True, secure=request.url.scheme == "https", samesite="strict")
     return response
 
@@ -118,7 +129,7 @@ class AnnotatorAccess:
             if name:
                 return await self.app(dict(scope, annotator=name), receive, private_send)
             if path.startswith("/api/images/") and request.method in {"GET", "HEAD"}:
-                if token_value(key, "image", request.cookies.get(IMAGE_COOKIE)) == "images":
+                if token_value(key, "image", request.cookies.get(image_cookie(request))) == "images":
                     return await self.app(scope, receive, private_send)
             response = JSONResponse({"error": "请先输入标注用户名。"}, 401)
         return await response(scope, receive, private_send)
