@@ -20667,11 +20667,11 @@
       "bottom": [
         {
           "modality": "OCT",
-          "path": "BZK260824/3_UseableData/眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描/OCT_f0009.png",
+          "path": "BZK260824/3_UseableData/眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描/OCT_f0007.png",
           "raw_file_id": 57957,
           "capture_date": "2026-04-13",
           "scan_type": "辐射扫描",
-          "frame_index": 9,
+          "frame_index": 7,
           "exported_frame_indices": [
             0,
             1,

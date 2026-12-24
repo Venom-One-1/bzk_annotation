@@ -9591,8 +9591,8 @@
         "missing_reason": null,
         "candidates": [
           {
-            "path": "眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描/OCT_f0009.png",
-            "frame_index": 9,
+            "path": "眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描/OCT_f0007.png",
+            "frame_index": 7,
             "original_frame_count": 18,
             "exported_frame_indices": [
               0,

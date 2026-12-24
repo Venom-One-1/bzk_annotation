@@ -1,5 +1,6 @@
 """Projection and save rules for consolidated tasks, using only a temporary database."""
 
+import hashlib
 import json
 import sqlite3
 import tempfile
@@ -11,7 +12,7 @@ from starlette.exceptions import HTTPException
 
 from review_answers import iter_scoped_reviews
 from review_app import PROJECT, init_db, read_catalog, read_review, validate_review, write_review
-from research_results import eye_conclusion, read_scoped_reviews
+from research_results import eye_conclusion, image_quality_results, read_scoped_reviews
 
 
 def multi(choices=None, choice=None, tags=()):
@@ -177,6 +178,36 @@ class PatientReviewTests(unittest.TestCase):
             saved = json.loads(db.execute("SELECT answers FROM reviews").fetchone()[0])
         self.assertEqual(saved["OD"]["archived_image_quality"], raw["OD"]["image_quality"])
         self.assertEqual(saved["OS"], raw["OS"])
+
+    def test_patient_231_previous_frame_grade_is_archived_only_on_edit(self):
+        self.task = self.catalog["BZK260824:patient_231:DR"]
+        old_path = "眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描/OCT_f0009.png"
+        old = "/api/images/" + hashlib.sha256(old_path.encode()).hexdigest()
+        current = self.task["eyes"]["OD"]["bottom"]["candidates"][0]["original_url"]
+        photo = self.task["eyes"]["OD"]["top"]["candidates"][0]["original_url"]
+        reference = self.task["research_eyes"]["OD"]
+        for status, poor in (("done", True), ("draft", False)):
+            with self.subTest(status=status, poor=poor):
+                raw = {"OD": {"choice": "positive", "disease_tags": ["ERM"], "image_quality": {old: poor, photo: True}},
+                       "OS": {"choice": "normal", "disease_tags": []}}
+                with closing(sqlite3.connect(self.path)) as db, db:
+                    db.execute("INSERT OR REPLACE INTO reviews(annotator,task_id,status,revision,answers) VALUES(?,?,?,5,?)",
+                               ("甲", self.task["id"], status, json.dumps(raw)))
+                state, revision, answers = self.load()
+                self.assertEqual((state, revision), (status, 5))
+                self.assertEqual(answers["OD"]["choice"], "positive")
+                self.assertEqual(answers["OD"]["disease_tags"], ["ERM"])
+                quality = answers["OD"]["image_quality"]
+                self.assertEqual(quality, {photo: True})
+                self.assertEqual(image_quality_results(reference, quality)["bottom_quality"], "未记录")
+                self.assertEqual(self.save(answers, 5, complete=status == "done")["revision"], 5)
+                quality[current] = not poor
+                self.save(answers, 5, complete=True)
+                self.assertEqual(self.load()[2]["OD"]["image_quality"], {photo: True, current: not poor})
+                with closing(sqlite3.connect(self.path)) as db:
+                    stored = json.loads(db.execute("SELECT answers FROM reviews").fetchone()[0])
+                self.assertEqual(stored["OD"]["archived_image_quality"][old], poor)
+                self.assertEqual(stored["OS"], raw["OS"])
 
     def test_patient_027_conflicting_cfp_grades_require_review(self):
         self.task = self.tasks["patient_027"]

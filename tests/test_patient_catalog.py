@@ -6,6 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 from review_app import PROJECT, read_catalog
+from scripts.eye_images import representative_frame
 
 
 class PatientCatalogTests(unittest.TestCase):
@@ -19,6 +20,17 @@ class PatientCatalogTests(unittest.TestCase):
         manifest = json.loads((directory / "roster.json").read_bytes())
         cls.root = Path(manifest["image_root"])
         cls.rows = {(r["group"], r["patient"], r["eye"]): r for r in manifest["eyes"]}
+
+    def test_reviewed_oct_frame_is_specific_to_one_acquisition(self):
+        series = Path("BZK260824/3_UseableData/眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描")
+        frames = {i: Path(f"OCT_f{i:04d}.png") for i in (0, 7, 9, 17)}
+        self.assertEqual(representative_frame(series, frames, 17), 7)
+        other = series.with_name("20260413_163947_右眼_12.00mm_辐射扫描")
+        self.assertEqual(representative_frame(other, frames, 17), 9)
+        self.assertEqual(representative_frame(other, frames, 16), 7)
+        del frames[7]
+        with self.assertRaisesRegex(ValueError, "OCT_f0007"):
+            representative_frame(series, frames, 17)
 
     def test_patient_identity_targets_and_eye_count(self):
         self.assertEqual(len(self.tasks), 256)

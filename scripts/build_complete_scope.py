@@ -10,7 +10,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from eye_images import _candidate_order
+from eye_images import _candidate_order, representative_frame
 
 PROJECT = Path(__file__).resolve().parents[1]
 ROOT = Path("/data4/lhy/dataset/BeiZiKeData")
@@ -57,8 +57,11 @@ def display_candidate(db, source, patient, aliases, scan=None):
     if scan:
         if len({path.parent for path, _ in paths}) != 1:
             raise ValueError(f"Ambiguous OCT series for {source['file_id']}")
-        midpoint = min(frame for _, frame in paths) + max(frame for _, frame in paths)
-        path, frame = min(paths, key=lambda v: (abs(2 * v[1] - midpoint), v[1]))
+        frames = {index: path for path, index in paths}
+        if len(frames) != len(paths):
+            raise ValueError(f"Ambiguous OCT frame for {source['file_id']}")
+        frame = representative_frame(paths[0][0].parent, frames, min(frames) + max(frames))
+        path = frames[frame]
     else:
         if len(paths) != 1:
             raise ValueError(f"Ambiguous photograph for {source['file_id']}")

@@ -546,6 +546,84 @@ class CompleteScope(WorkstationBrowser):
                               [("OD", photos["OD"], "差"), ("OS", photos["OS"], "过关"),
                                ("OD", scans["OD"], "过关"), ("OS", scans["OS"], "过关")])
 
+    def test_patient_231_right_oct_uses_frame_7_through_review_and_exports(self):
+        page = self.page
+        root = Path(json.loads((self.manifest_directory / "roster.json").read_bytes())["image_root"])
+
+        def scan(patient, acquisition, frame=9):
+            path = f"眼底/{patient}/OCT/{acquisition}_12.00mm_辐射扫描/OCT_f{frame:04d}.png"
+            return path if patient == "patient_231" else "BZK260824/3_UseableData/" + path
+
+        def check_scan(side, path, frame, poor=False):
+            slot = self.slot(side, "bottom")
+            self.check_image(side, "bottom")
+            url = "/api/images/" + hashlib.sha256(path.encode()).hexdigest()
+            expect(slot.locator(".slot-image")).to_have_attribute("src", url)
+            base = root / "BZK260824/3_UseableData" if path.startswith("眼底/") else root
+            self.assertTrue(self.api.get(self.url + url).body() == (base / path).read_bytes(), path)
+            expect(slot.locator(".slot-frame")).to_have_text(f"帧号 {frame}")
+            expect(slot.locator(".quality-toggle")).to_have_attribute("aria-pressed", "true" if poor else "false")
+            return url
+
+        for patient, acquisition in (("patient_258", "20260526_101541_右眼"), ("patient_259", "20260602_103643_右眼")):
+            page.locator("#task-list").get_by_text(patient, exact=True).click()
+            expect(page.locator("#patient-id")).to_have_text(patient)
+            check_scan("OD", scan(patient, acquisition), 9)
+
+        self.visit("patient_231")
+        right = scan("patient_231", "20260413_163946_右眼", 7)
+        left = scan("patient_231", "20260413_163919_左眼")
+        check_scan("OS", left, 9)
+        url = check_scan("OD", right, 7)
+        bottom = self.slot("OD", "bottom")
+        expect(bottom.locator(".capture-date")).to_have_text("2026-04-13")
+        expect(bottom.locator("option")).to_have_count(1)
+        bottom.locator(".image-button").click()
+        expect(page.locator("#viewer-image")).to_have_attribute("src", url)
+        page.locator("#viewer-image").evaluate("img => img.decode()")
+        page.keyboard.press("Escape")
+        for side in ("OD", "OS"):
+            self.eye(side).get_by_role("button", name="未见异常", exact=True).click()
+        bottom.locator(".quality-toggle").click()
+        expect(page.locator("#save-state")).to_have_text("草稿已保存")
+        page.reload()
+        check_scan("OD", right, 7, poor=True)
+        page.locator("#complete-task").click()
+        expect(page.locator("#count-completed")).to_have_text("1")
+
+        reviewed = self.download_rows(page.locator("#export-reviewed"))
+        main, images = reviewed
+        expected = [("OD", right, 7, "差"), ("OS", left, 9, "过关")]
+        self.assertCountEqual([(r["眼别"], r["下排默认影像路径"], r["下排默认原始帧号"], r["下排默认图质量"])
+                               for r in main], expected)
+        self.assertCountEqual([(r["眼别"], r["影像路径"], r["原始帧号"], r["图像质量"])
+                               for r in images if r["模态"] == "独立 OCT"], expected)
+        self.open_named_page("/research?status=done")
+        expect(page.locator("#result-count")).to_have_text("共 2 眼 · 1 条任务")
+        self.assertEqual(self.download_rows(page.locator("#export-results")), reviewed)
+        page.locator(".task-review-link").first.click()
+        expect(self.eye("OD").locator(".review-conclusion")).to_have_text("未见异常")
+        check_scan("OD", right, 7, poor=True)
+        expect(bottom.locator(".quality-toggle")).to_be_disabled()
+
+    def test_patient_231_cached_grade_for_old_frame_is_not_replayed(self):
+        task = "BZK260824:patient_231:DR"
+        endpoint = f"{self.url}/api/tasks/{task}"
+        old_path = "眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描/OCT_f0009.png"
+        old = "/api/images/" + hashlib.sha256(old_path.encode()).hexdigest()
+        self.page.evaluate("""([key, task, old]) => {
+            const base = JSON.stringify(task.answers);
+            task.answers.OD.image_quality = {[old]: true};
+            task.answers.OD.choice = 'negative';
+            sessionStorage.setItem(key, JSON.stringify({tagEditor: true, revision: task.revision,
+                status: task.status, base, sent: [], latest: JSON.stringify(task.answers)}));
+        }""", [self.draft_key(task), self.api.get(endpoint).json(), old])
+        self.visit("patient_231")
+        expect(self.page.locator("#save-state")).to_contain_text("影像已更换")
+        expect(self.page.locator("#save-state")).to_contain_text("DR阴性")
+        expect(self.slot("OD", "bottom").locator(".quality-toggle")).to_have_attribute("aria-pressed", "false")
+        self.assertEqual(self.api.get(endpoint).json()["status"], "new")
+
     def test_merged_images_can_be_graded_individually(self):
         self.visit("patient_182")
         for side in ("OD", "OS"):

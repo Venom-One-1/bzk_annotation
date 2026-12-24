@@ -470,14 +470,15 @@ def write_review(path, task, body, annotator):
             for eye, answer in answers.items():
                 if eye in stored_answers and answer == old_answers[eye]:
                     continue
-                # Keep the pre-deduplication grades for audit, even if a doctor
-                # changes the retained photograph's grade later.
+                # Keep the original grades when a duplicate photo is removed
+                # or a representative OCT frame is replaced.
                 raw = stored_answers.get(eye, {})
                 original = raw.get("image_quality", {})
-                if "archived_image_quality" in raw:
-                    answer["archived_image_quality"] = raw["archived_image_quality"]
-                elif task.get("image_aliases", {}).keys() & original.keys():
-                    answer["archived_image_quality"] = original
+                archive = raw.get("archived_image_quality", {})
+                if original.keys() - old_answers[eye].get("image_quality", {}).keys():
+                    archive = {**original, **archive}
+                if archive:
+                    answer["archived_image_quality"] = archive
                 stored_answers[eye] = answer
             updated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")
             db.execute("""INSERT INTO reviews(annotator, task_id, revision, status, answers, updated_at)

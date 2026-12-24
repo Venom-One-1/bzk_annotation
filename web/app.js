@@ -237,11 +237,23 @@ async function restoreDraft(ctx) {
       pending.latest = restoreNormalChoice(pending.latest, task.answers);
       answers = JSON.parse(pending.latest);
     }
+    // A cached grade belongs to the exact image shown before the refresh.
+    // Never replay a removed frame's grade against its replacement.
+    const base = JSON.parse(pending.base);
+    const sent = pending.sent.map(snapshot => JSON.parse(snapshot));
+    for (const eye of eyes) {
+      const {top, bottom} = task.eyes[eye];
+      const current = new Set([...top.candidates, ...qualityCandidates('bottom', bottom)].map(i => i.original_url));
+      if ([base, ...sent, answers].some(snapshot =>
+        Object.keys(snapshot[eye].image_quality || {}).some(url => !current.has(url)))) {
+        ctx.recovery = '影像已更换，请重新核对图像质量和上次未保存的修改。' + describeDraft(ctx, answers);
+        return;
+      }
+    }
     // Older tag editors stored three padded slots and had no image quality field.
-    const canonical = snapshot => packAnswers(JSON.parse(snapshot));
-    pending.base = canonical(pending.base);
-    pending.sent = pending.sent.map(canonical);
-    pending.latest = canonical(pending.latest);
+    pending.base = packAnswers(base);
+    pending.sent = sent.map(packAnswers);
+    pending.latest = packAnswers(answers);
     answers = JSON.parse(pending.latest);
     if (!eyes.every(eye => {
       const a = answers[eye];

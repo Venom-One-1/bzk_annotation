@@ -12,6 +12,21 @@ SCAN_TYPES = {"OCT", "OCTA"}
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
 FRAME_NAME = re.compile(r"OCT_f(\d+)\.png")
 DATE_DIRECTORY = re.compile(r"(20\d{2})-(\d{1,2})-(\d{1,2})")
+# Relative to the dataset root so both manifests identify the same acquisition.
+REVIEWED_OCT_FRAMES = {
+    Path("BZK260824/3_UseableData/眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描"): 7,
+}
+
+
+def representative_frame(series, frames, doubled_midpoint):
+    """Apply an acquisition-specific review before the usual midpoint rule."""
+    override = REVIEWED_OCT_FRAMES.get(series)
+    if override is not None:
+        name = f"OCT_f{override:04d}.png"
+        if override not in frames or frames[override].name != name:
+            raise ValueError(f"Missing reviewed OCT frame: {series / name}")
+        return override
+    return min(frames, key=lambda i: (abs(2 * i - doubled_midpoint), i))
 
 
 def _read_rows(path):
@@ -112,7 +127,8 @@ def _scan_evidence(root, directory, row, context):
     else:
         doubled_midpoint = indices[0] + indices[-1]
         midpoint_source = "exported_range"
-    index = min(indices, key=lambda i: (abs(2 * i - doubled_midpoint), i))
+    series = directory.relative_to(root.parent.parent)
+    index = representative_frame(series, frames, doubled_midpoint)
     return True, {
         "path": frames[index].relative_to(root).as_posix(),
         "frame_index": index,

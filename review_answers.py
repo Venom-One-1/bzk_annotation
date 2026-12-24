@@ -28,10 +28,10 @@ def scoped_review(task, stored_status, stored_answers):
         for eye in task["eyes"]
     }
     for eye, answer in answers.items():
-        # A consolidated task may already have been graded before a duplicate
-        # was removed. Project those ratings just like the older source reviews.
+        # Duplicate photos can have aliases. A replacement OCT frame is a new
+        # image and must stay ungraded until it has its own assessment.
         answer.pop("archived_image_quality", None)
-        if task.get("image_aliases", {}).keys() & answer.get("image_quality", {}).keys():
+        if answer.get("image_quality") and eye in task.get("research_eyes", {}):
             warnings = list(answer.get("merge_warnings", []))
             answer["image_quality"] = _merge_quality(task, eye, [answer], warnings)
             if warnings:
@@ -70,9 +70,10 @@ def has_edits(answer):
 
 def _merge_quality(task, eye, answers, warnings):
     ratings = {}
+    aliases = task.get("image_aliases", {})
     for answer in answers:
         for url, value in answer.get("image_quality", {}).items():
-            key = task["image_aliases"].get(url, url)
+            key = aliases.get(url, url)
             ratings.setdefault(key, set()).add(value)
     quality = {}
     for image in task["research_eyes"][eye]["images"]:

@@ -66,12 +66,12 @@
 
 ### 右眼 OCT 人工复核路径
 
-以下为第二批原图的绝对路径。[代表帧调整方案（待审阅）](./README.md#patient_231-右眼-oct-代表帧待审阅)仅涉及 `patient_231` 右眼。
+以下为第二批原图的绝对路径。[代表帧选取规则](./README.md#patient_231-右眼-oct-代表帧)仅涉及 `patient_231` 右眼。
 
 | 患者与眼别 | 用途 | 原图路径 |
 |---|---|---|
-| `patient_231` OD | 拟采用第 7 帧 | `/data4/lhy/dataset/BeiZiKeData/BZK260824/3_UseableData/眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描/OCT_f0007.png` |
-| `patient_231` OD | 当前第 9 帧，供复核对照 | `/data4/lhy/dataset/BeiZiKeData/BZK260824/3_UseableData/眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描/OCT_f0009.png` |
+| `patient_231` OD | 采用第 7 帧 | `/data4/lhy/dataset/BeiZiKeData/BZK260824/3_UseableData/眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描/OCT_f0007.png` |
+| `patient_231` OD | 原第 9 帧，供复核对照 | `/data4/lhy/dataset/BeiZiKeData/BZK260824/3_UseableData/眼底/patient_231/OCT/20260413_163946_右眼_12.00mm_辐射扫描/OCT_f0009.png` |
 | `patient_258` OD | 保留第 9 帧 | `/data4/lhy/dataset/BeiZiKeData/BZK260824/3_UseableData/眼底/patient_258/OCT/20260526_101541_右眼_12.00mm_辐射扫描/OCT_f0009.png` |
 | `patient_259` OD | 保留第 9 帧 | `/data4/lhy/dataset/BeiZiKeData/BZK260824/3_UseableData/眼底/patient_259/OCT/20260602_103643_右眼_12.00mm_辐射扫描/OCT_f0009.png` |
 
