@@ -1,0 +1,22 @@
+[Unit]
+Description=BZK prefilled reader behind the bzk.aimclab.cn proxy (loopback only)
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Projects/bzk_annotation
+Environment=BZK_CAMPUS_ENTRY=shared
+Environment=BZK_CAMPUS_SHARED_ISSUED_AT=2026-12-08T19:09:58+08:00
+Environment=BZK_CAMPUS_AUTHORITY=bzk.aimclab.cn
+# Use the isolated database until both servers pass acceptance. Production uses a user drop-in.
+Environment=BZK_REVIEW_DB=%h/Projects/bzk_annotation/.local/public-test/reviews.sqlite3
+Environment=BZK_INITIAL_REVIEWS=%h/.config/bzk-reader/initial/xirong-20261225.sqlite3
+Environment=BZK_INITIAL_REVIEWS_SHA256=c39f3e11d759c2cd0420a78803f737e57e94977c1cc278a3603fc86af0e8a62d
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/data4/lhy/dataset/BeiZiKeData/BZK260824/4_ManualLabel/FrameWorkCode/.venv/bin/python -m uvicorn campus_app:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1 --no-access-log
+Restart=on-failure
+RestartSec=8s
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

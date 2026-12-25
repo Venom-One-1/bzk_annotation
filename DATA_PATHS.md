@@ -46,6 +46,8 @@
 | 英文病种推荐词表 | [`./docs/concepts.linyan59.en.txt`](./docs/concepts.linyan59.en.txt) |
 | 原入口 10089 的个人草稿和已审核结果（默认数据库） | `./.local/reviews.sqlite3` |
 | 新入口 10091 的个人草稿和已审核结果 | `./.local/initial-reviews.sqlite3` |
+| 公网接入服务联调库（独立测试进度） | `./.local/public-test/reviews.sqlite3` |
+| 公网接入配置与运维 | [本机服务](./deploy/bzk-reader-public.service)、[隧道服务](./deploy/bzk-tunnel.service)、[连接参数示例](./deploy/bzk-tunnel.env.example)、[联调与回退](./deploy/public-entry.md) |
 | 新入口使用的 xirong 图像质量复核版（只读副本） | `~/.config/bzk-reader/initial/xirong-20261225.sqlite3` |
 | 复核版原始备份 | `./.local/backups/xirong-20261225-000311-quality-confirmed/` |
 | 前两批逐眼核查报告 | [`./docs/annotation_scope_exam.html`](./docs/annotation_scope_exam.html) |

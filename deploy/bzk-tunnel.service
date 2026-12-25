@@ -1,0 +1,26 @@
+[Unit]
+Description=BZK reader reverse SSH tunnel for bzk.aimclab.cn
+Requires=bzk-reader-public.service
+After=bzk-reader-public.service
+ConditionFileNotEmpty=%h/.config/bzk-reader/tunnel/connection.env
+ConditionFileNotEmpty=%h/.config/bzk-reader/tunnel/known_hosts
+ConditionFileNotEmpty=%h/.config/bzk-reader/tunnel/id_ed25519
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/bzk-reader/tunnel/connection.env
+ExecStart=/usr/bin/ssh -N -T -F /dev/null \
+    -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none \
+    -o PreferredAuthentications=publickey -o StrictHostKeyChecking=yes \
+    -o UserKnownHostsFile=%h/.config/bzk-reader/tunnel/known_hosts \
+    -o GlobalKnownHostsFile=/dev/null -o ExitOnForwardFailure=yes \
+    -o ConnectTimeout=8 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+    -i %h/.config/bzk-reader/tunnel/id_ed25519 -p ${SSH_PORT} -l ${SSH_USER} \
+    -R 127.0.0.1:${REMOTE_PORT}:127.0.0.1:8000 -- ${SSH_HOST}
+Restart=always
+RestartSec=8s
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
