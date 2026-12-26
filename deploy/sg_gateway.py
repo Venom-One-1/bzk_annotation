@@ -29,20 +29,59 @@ PAGE = """<!doctype html>
 <title>逐眼阅片 · 浏览器授权</title>
 <style nonce="NONCE">
 body{margin:12vh auto;width:min(28rem,90%);font:16px/1.65 system-ui,sans-serif;color:#173638}
-h1{font-size:1.5rem}button{font:inherit;padding:.6rem 1.3rem;color:white;background:#08655c;
+h1{font-size:1.5rem}button,a{font:inherit;padding:.6rem 1.3rem;color:white;background:#08655c;
 border:none;border-radius:.4rem;cursor:pointer}button:disabled{opacity:.6;cursor:default}
+a:not([hidden]){display:inline-block;text-decoration:none}
 </style></head><body>
-<h1>授权这台设备上的浏览器</h1>
+<h1>逐眼阅片</h1>
+<div id="confirm" hidden>
 <p>请确认这是管理员发给你本人的链接。授权后可长期访问逐眼阅片系统，请勿在公共设备上使用。</p>
 <button id="activate" type="button" disabled>确认授权并进入</button>
+</div>
 <p role="status" id="status">请使用支持 JavaScript 的浏览器打开本人完整链接。</p>
+<a id="home" href="/" hidden>进入阅片首页</a>
 <script nonce="NONCE">
-const token = location.hash.slice(1);
-history.replaceState(null, "", location.pathname);
+const title = document.querySelector("h1");
+const panel = document.getElementById("confirm");
 const button = document.getElementById("activate");
 const message = document.getElementById("status");
-const invalid = "链接无效、已使用或已过期，请联系管理员。";
-if (/^[A-Za-z0-9_-]{43}$/.test(token)) {
+const home = document.getElementById("home");
+let revision = 0;
+
+function openLink() {
+    const token = location.hash.slice(1);
+    history.replaceState(null, "", location.pathname);
+    const current = ++revision;
+    home.hidden = true;
+    button.onclick = null;
+
+    async function notice(heading, text) {
+        if (current !== revision) return;
+        panel.hidden = true;
+        button.disabled = true;
+        title.textContent = heading;
+        message.textContent = text;
+        try {
+            const response = await fetch("/healthz", {
+                mode: "same-origin", redirect: "error", cache: "no-store"
+            });
+            if (current !== revision || response.status !== 200) return;
+            title.textContent = "此浏览器已获授权";
+            message.textContent = token
+                ? "本次链接未兑换。你可以使用此浏览器原有的授权进入阅片首页。"
+                : "可以直接进入阅片首页。下次请从收藏的首页打开。";
+            home.hidden = false;
+        } catch {
+            // Keep the link instructions if the reader cannot be reached.
+        }
+    }
+
+    if (!token) return notice("已连接到逐眼阅片服务",
+        "当前网址没有授权码。如果只检查网络，到这里就可以了。首次授权请打开收到的完整链接，保留 # 和后面的全部字符。");
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return notice("授权链接格式不正确",
+        "请从原消息重新复制完整链接，包括 # 和后面的全部字符。");
+    title.textContent = "授权这台设备上的浏览器";
+    panel.hidden = false;
     button.disabled = false;
     message.textContent = "";
     button.onclick = async () => {
@@ -53,16 +92,19 @@ if (/^[A-Za-z0-9_-]{43}$/.test(token)) {
                 method: "POST", headers: {"Content-Type": "application/octet-stream"},
                 body: token, mode: "same-origin", redirect: "error", cache: "no-store"
             });
+            if (current !== revision) return;
             if (result.status === 204) return location.replace("/");
-            if (result.status === 403) return message.textContent = invalid;
+            if (result.status === 403) return notice("无法兑换此链接",
+                "链接无效、已使用或已过期。请在原先授权的浏览器打开首页，或联系管理员获取新链接。");
             throw new Error();
         } catch {
-            message.textContent = "授权请求失败，请重新打开本人链接或联系管理员。";
+            if (current === revision) message.textContent = "授权请求失败，请重新打开本人链接或联系管理员。";
         }
     };
-} else {
-    message.textContent = invalid;
 }
+// Pasting a complete link into the current tab may only change the fragment.
+window.addEventListener("hashchange", openLink);
+openLink();
 </script></body></html>"""
 
 

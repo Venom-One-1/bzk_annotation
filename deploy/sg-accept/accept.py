@@ -95,6 +95,12 @@ def anonymous(browser, origin, address):
         peer = response.server_addr()
         check(peer and ip_address(peer["ipAddress"].strip("[]")) == address)
     expect(page.locator("#activate")).to_be_disabled()
+    expect(page.locator("#status")).to_contain_text("没有授权码")
+    expect(page.locator("#home")).to_be_hidden()
+    page.evaluate("location.hash = 'incomplete'")
+    expect(page.locator("h1")).to_contain_text("格式不正确")
+    check(page.url == origin + ACTIVATE)
+    expect(page.locator("#activate")).to_be_disabled()
     for path in PROTECTED + ["/api/images/example", "/api/images/example/preview"]:
         status(page, path, 403)
     status(page, "/api/annotator", 403, method="POST")
@@ -119,6 +125,8 @@ def activate(browser, origin, link, replay=False):
         page.locator("#activate").click()
     check(sent.value.status == (403 if replay else 204))
     if replay:
+        expect(page.locator("#status")).to_contain_text("已使用或已过期")
+        expect(page.locator("#home")).to_be_hidden()
         status(page, "/", 403)
         page.context.close()
         return
@@ -127,6 +135,15 @@ def activate(browser, origin, link, replay=False):
     device(page)
     status(page, "/healthz", 200)
     status(page, "/api/tasks", 401)
+    # Returning to a scrubbed URL should reuse this browser's existing grant.
+    returning = page.context.new_page()
+    returning.goto(origin + ACTIVATE)
+    expect(returning.locator("#home")).to_be_visible()
+    expect(returning.locator("#activate")).to_be_disabled()
+    returning.locator("#home").click()
+    returning.wait_for_url(origin + "/")
+    expect(returning.locator("#annotator-dialog")).to_be_visible()
+    returning.close()
     activate(browser, origin, link, replay=True)
     return page
 
