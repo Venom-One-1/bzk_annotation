@@ -1,0 +1,24 @@
+[Unit]
+Description=BZK Singapore test reader (private campus socket)
+
+[Service]
+Type=simple
+RuntimeDirectory=bzk-sg
+RuntimeDirectoryMode=0700
+WorkingDirectory=%h/Projects/bzk_annotation
+Environment=BZK_CAMPUS_ENTRY=public
+Environment=BZK_CAMPUS_AUTHORITY=bzk-sg.aimclab.cn
+Environment=BZK_REVIEW_DB=%h/Projects/bzk_annotation/.local/sg-test/reviews.sqlite3
+Environment=BZK_INITIAL_REVIEWS=%h/.config/bzk-reader/initial/xirong-20261225.sqlite3
+Environment=BZK_INITIAL_REVIEWS_SHA256=c39f3e11d759c2cd0420a78803f737e57e94977c1cc278a3603fc86af0e8a62d
+UnsetEnvironment=BZK_MANIFEST_DIR BZK_CAMPUS_SHARED_ISSUED_AT
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStartPre=/data4/lhy/dataset/BeiZiKeData/BZK260824/4_ManualLabel/FrameWorkCode/.venv/bin/python -B deploy/sg-campus/check_local.py --preflight
+ExecStart=/data4/lhy/dataset/BeiZiKeData/BZK260824/4_ManualLabel/FrameWorkCode/.venv/bin/python -m uvicorn campus_app:app --uds %t/bzk-sg/reader.sock --workers 1 --lifespan on --proxy-headers --forwarded-allow-ips=* --no-access-log
+Restart=on-failure
+RestartSec=8s
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

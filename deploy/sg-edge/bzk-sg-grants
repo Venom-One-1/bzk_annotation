@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+. /etc/bzk-sg.env
+umask 077
+if [ "${1-}" = "--ipv6" ]; then
+    BZK_SG_HOST='[240d:c000:f020:1d00:6aea:812a:a204:0]'
+    shift
+fi
+exec /usr/sbin/runuser -u bzk-gateway -- /usr/bin/python3 -I -B /opt/bzk-sg/sg_gateway.py --db /var/lib/bzk-sg/gateway.sqlite3 --host "$BZK_SG_HOST" "$@"

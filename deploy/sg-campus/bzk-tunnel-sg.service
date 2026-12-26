@@ -1,0 +1,25 @@
+[Unit]
+Description=BZK Singapore test reverse SSH tunnel
+Requires=bzk-reader-sg.service
+After=bzk-reader-sg.service
+ConditionFileNotEmpty=%h/.config/bzk-reader/sg/id_ed25519
+ConditionFileNotEmpty=%h/.config/bzk-reader/sg/known_hosts
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssh -N -T -F /dev/null \
+    -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none \
+    -o PreferredAuthentications=publickey -o StrictHostKeyChecking=yes \
+    -o UserKnownHostsFile=%h/.config/bzk-reader/sg/known_hosts \
+    -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no \
+    -o ExitOnForwardFailure=yes -o ConnectTimeout=8 \
+    -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+    -i %h/.config/bzk-reader/sg/id_ed25519 -p 22 -l tunnel-bzk-sg \
+    -R 127.0.0.1:18511:%t/bzk-sg/reader.sock -- 240d:c000:f020:1d00:6aea:812a:a204:0
+Restart=always
+RestartSec=8s
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

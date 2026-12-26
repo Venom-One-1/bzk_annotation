@@ -1,0 +1,6 @@
+[Unit]
+Description=Renew BZK Singapore HTTPS certificate
+After=network-online.target nginx.service
+[Service]
+Type=oneshot
+ExecStart=/opt/bzk-certbot/bin/certbot renew --quiet --no-random-sleep-on-renew --deploy-hook "/usr/sbin/nginx -t && /usr/bin/systemctl reload nginx"

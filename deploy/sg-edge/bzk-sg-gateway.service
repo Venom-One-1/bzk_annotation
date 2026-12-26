@@ -1,0 +1,26 @@
+[Unit]
+Description=BZK Singapore browser grants
+After=network.target
+
+[Service]
+User=bzk-gateway
+Group=bzk-gateway
+StateDirectory=bzk-sg
+StateDirectoryMode=0700
+EnvironmentFile=/etc/bzk-sg.env
+ExecStart=/usr/bin/python3 -I -B /opt/bzk-sg/sg_gateway.py --db /var/lib/bzk-sg/gateway.sqlite3 --host ${BZK_SG_HOST} serve --also-host [240d:c000:f020:1d00:6aea:812a:a204:0]
+Restart=on-failure
+RestartSec=3s
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

@@ -13,7 +13,7 @@ from urllib.parse import parse_qs
 
 from starlette.datastructures import MutableHeaders
 from starlette.requests import ClientDisconnect, Request
-from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 
 from review_app import app as reader
 from scripts.campus_account import link_expiry
@@ -131,13 +131,14 @@ async def read_form(request, names):
 
 
 class CampusAccess:
-    def __init__(self, application, accounts_file, authority, *, shared_until=None):
+    def __init__(self, application, accounts_file, authority, *, shared_until=None, public=False):
         self.application = application
         self.shared_until = shared_until
+        self.public = public
         self.accounts_file = accounts_file
         self.authority = authority
         self.links_file = Path(accounts_file).with_name("links.json")
-        if shared_until is None:
+        if not public and shared_until is None:
             read_accounts(accounts_file)
         self.sessions = {}  # token -> (username, account digest at login, monotonic session expiry, optional link digest)
         self.failures = {}  # client address -> (attempts, window end)
@@ -234,6 +235,17 @@ class CampusAccess:
             response = JSONResponse({"error": "请使用正式 HTTPS 阅片地址。"}, 400)
         elif method not in {"GET", "HEAD", "OPTIONS"} and request.headers.getlist("origin") != ["https://" + self.authority]:
             response = JSONResponse({"error": "请从阅片页面提交。"}, 403)
+        elif self.public:
+            # Only the dedicated tunnel origin trusts this header. The gateway
+            # replaces it after authentication, including on static and image requests.
+            users = request.headers.getlist("x-bzk-user")
+            if len(users) != 1 or not USERNAME.fullmatch(users[0]):
+                response = JSONResponse({"error": "请先通过个人链接授权浏览器。"}, 403)
+            elif path == "/healthz" and method in {"GET", "HEAD"}:
+                response = PlainTextResponse("OK\n")
+            else:
+                # Unlike campus_doctor, this identity still requires name confirmation.
+                return await self.application(dict(scope, gateway_user=users[0]), receive, protected_send)
         elif self.shared_until is not None:
             if time.time() >= self.shared_until:
                 response = JSONResponse({"error": "本批校园网标注链接已到期。"}, 410)
@@ -284,6 +296,16 @@ def configured_shared_expiry():
     return link_expiry(issued_at.timestamp())
 
 
-app = CampusAccess(reader, os.environ.get("BZK_CAMPUS_ACCOUNTS", Path.home() / ".config/bzk-reader/accounts.json"),
-                   os.environ.get("BZK_CAMPUS_AUTHORITY", "10.77.110.126:10089"),
-                   shared_until=configured_shared_expiry())
+def configured_access():
+    public = os.environ.get("BZK_CAMPUS_ENTRY") == "public"
+    if public:
+        # Never fall back to the campus-only blank reader or its database.
+        for setting in ("BZK_CAMPUS_AUTHORITY", "BZK_INITIAL_REVIEWS", "BZK_REVIEW_DB"):
+            if not os.environ.get(setting):
+                raise ValueError(f"公网预填入口缺少配置 {setting}")
+    return CampusAccess(reader, os.environ.get("BZK_CAMPUS_ACCOUNTS", Path.home() / ".config/bzk-reader/accounts.json"),
+                        os.environ.get("BZK_CAMPUS_AUTHORITY", "10.77.110.126:10089"),
+                        shared_until=configured_shared_expiry(), public=public)
+
+
+app = configured_access()

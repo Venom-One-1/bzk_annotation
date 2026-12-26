@@ -81,6 +81,9 @@ async def enter(request, key):
         return JSONResponse({"error": "请输入 128 字以内的单行用户名。"}, 422)
     if name == HISTORICAL_ANNOTATOR:
         return JSONResponse({"error": "“历史未署名”是保留名称，请输入自己的用户名。"}, 422)
+    gateway_user = request.scope.get("gateway_user")
+    if gateway_user is not None and name != gateway_user:
+        return JSONResponse({"error": "用户名与此浏览器的授权不一致，请输入自己的用户名。"}, 403)
     campus_doctor = request.scope.get("campus_doctor")
     if campus_doctor is not None and name != campus_doctor:
         return JSONResponse({"error": "请选择当前校园网账号。"}, 403)
@@ -91,7 +94,7 @@ async def enter(request, key):
             return JSONResponse({"error": "暂时无法加载个人草稿，请重试。"}, 503)
     response = JSONResponse({"username": name, "token": issue_token(key, "review", name)})
     # <img> cannot set Authorization. Its cookie grants shared images only, never review data.
-    response.set_cookie(image_cookie(request), issue_token(key, "image", "images"), max_age=SESSION_SECONDS,
+    response.set_cookie(image_cookie(request), issue_token(key, "image", gateway_user or "images"), max_age=SESSION_SECONDS,
                         path="/api/images/", httponly=True, secure=request.url.scheme == "https", samesite="strict")
     return response
 
@@ -111,12 +114,23 @@ class AnnotatorAccess:
 
         request = Request(scope, receive)
         key = request.app.state.annotator_key
+        gateway_user = scope.get("gateway_user")
+        if gateway_user is not None:
+            # Public and campus processes can share a review DB, never credentials.
+            key = hmac.digest(key, b"bzk-public-v1", "sha256")
+        credentials = request.headers.getlist("authorization")
+        kind, _, token = credentials[0].partition(" ") if credentials else ("", "", "")
+        name = token_value(key, "review", token) if kind.lower() == "bearer" else None
         path = scope["path"]
-        if path == "/api/annotator":
+        if gateway_user is not None and credentials and (len(credentials) != 1 or name != gateway_user):
+            # Never fall back to a cookie or attribute a stale tab's write to a new user.
+            if name is None and len(credentials) == 1:
+                response = JSONResponse({"error": "请重新确认标注用户名。"}, 401)
+            else:
+                response = JSONResponse({"error": "浏览器授权与标注身份不一致，请重新打开阅片页。"}, 403)
+        elif path == "/api/annotator":
             response = await enter(request, key)
         else:
-            kind, _, token = request.headers.get("authorization", "").partition(" ")
-            name = token_value(key, "review", token) if kind.lower() == "bearer" else None
             campus_doctor = scope.get("campus_doctor")
             if campus_doctor is not None:
                 # A second tab can replace the legacy account cookie. Reject that
@@ -128,8 +142,11 @@ class AnnotatorAccess:
                 return await self.app(dict(scope, annotator=campus_doctor), receive, private_send)
             if name:
                 return await self.app(dict(scope, annotator=name), receive, private_send)
-            if path.startswith("/api/images/") and request.method in {"GET", "HEAD"}:
-                if token_value(key, "image", request.cookies.get(image_cookie(request))) == "images":
-                    return await self.app(scope, receive, private_send)
             response = JSONResponse({"error": "请先输入标注用户名。"}, 401)
+            if path.startswith("/api/images/") and request.method in {"GET", "HEAD"}:
+                owner = token_value(key, "image", request.cookies.get(image_cookie(request)))
+                if owner == (gateway_user or "images"):
+                    return await self.app(scope, receive, private_send)
+                if gateway_user is not None and owner is not None:
+                    response = JSONResponse({"error": "影像会话与浏览器授权不一致。"}, 403)
         return await response(scope, receive, private_send)
